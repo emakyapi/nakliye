@@ -650,6 +650,7 @@
 
     // Yönetici Ayarları (Varsayılan Değerler & SHA-256 Şifre Koruması)
     // Varsayılan "1234" şifresinin SHA-256 özeti (kaynak kodda açık şifre tutulmaz)
+    const SETTINGS_STORAGE_KEY = 'nakliye_admin_settings_v2';
     const DEFAULT_PASS_HASH = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4';
     const DEFAULT_SETTINGS = {
       tier1: 2.00,      // 0 - 600 KM
@@ -678,10 +679,19 @@
 
     function loadSettings() {
       try {
-        const raw = localStorage.getItem('nakliye_admin_settings_v1');
+        localStorage.removeItem('nakliye_admin_settings_v1');
+        const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          return { ...DEFAULT_SETTINGS, ...parsed };
+          const merged = { ...DEFAULT_SETTINGS, ...parsed };
+          // Eğer localStorage'da API anahtarı veya E-Tablo URL'si boşsa HTML kodundaki varsayılan değeri koru
+          if (!parsed.googleApiKey && DEFAULT_SETTINGS.googleApiKey) {
+            merged.googleApiKey = DEFAULT_SETTINGS.googleApiKey;
+          }
+          if (!parsed.sheetApiUrl && DEFAULT_SETTINGS.sheetApiUrl) {
+            merged.sheetApiUrl = DEFAULT_SETTINGS.sheetApiUrl;
+          }
+          return merged;
         }
       } catch (e) {}
       return { ...DEFAULT_SETTINGS };
@@ -689,7 +699,7 @@
 
     function persistSettings() {
       try {
-        localStorage.setItem('nakliye_admin_settings_v1', JSON.stringify(appSettings));
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(appSettings));
       } catch (e) {}
     }
 
@@ -989,9 +999,8 @@
 
       L.control.zoom({ position: 'bottomright' }).addTo(leafletMap);
 
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        subdomains: 'abcd',
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap katkıda bulunanlar',
         maxZoom: 19
       }).addTo(leafletMap);
 
