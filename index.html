@@ -565,8 +565,8 @@
     const STORAGE_KEY = 'emakyapi_nakliye_settings_v4';
     const AUTH_SESSION_KEY = 'emakyapi_nakliye_admin_auth';
 
-    // Yavuz Sultan Selim (3. Köprü) Tam Köprü Tabliyesi Koordinatı (O-7 Otoyolu Üzeri - Köy Yoluna Sapmaz)
-    const YSS_BRIDGE_CENTER = { lat: 41.2029, lng: 29.1116 };
+// Yavuz Sultan Selim Köprüsü (O-7) Transit Geçiş Noktası ve Sürüş Yönü Açısı (U Dönüşünü Önler)
+    const YSS_BRIDGE_CENTER = { lat: 41.2036, lng: 29.1105 };
 
     const DEFAULT_SETTINGS = {
       dieselPrice: 89.38,
@@ -1576,13 +1576,18 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
           regionCode: 'TR',
           units: 'METRIC'
         };
-
         if (hasWaypoints) {
+          // Anadolu -> Avrupa ise 285° (Batı), Avrupa -> Anadolu ise 105° (Doğu) yön açısı vererek U dönüşünü engelle
+          const headingAngle = origin.lng > destination.lng ? 285 : 105;
           body.intermediates = viaWaypoints.map(wp => ({
-            via: false,
-            location: { latLng: { latitude: wp.lat, longitude: wp.lng } }
+            via: true,
+            location: {
+              heading: headingAngle,
+              latLng: { latitude: wp.lat, longitude: wp.lng }
+            }
           }));
         }
+        
 
         const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
           method: 'POST',
