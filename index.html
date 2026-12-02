@@ -272,39 +272,16 @@
         <div id="alternativeRoutesList" class="grid grid-cols-1 gap-1.5 max-h-32 overflow-y-auto no-scrollbar"></div>
       </div>
 
-      <!-- 3 Temel Bilgi: KM + Mazot Birim Fiyat + Tahmini Nakliye Fiyatı -->
-      <div class="grid grid-cols-2 gap-2.5 mb-2.5">
-        <!-- Toplam Mesafe (KM) -->
-        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-medium text-slate-500">Toplam Mesafe</span>
+      <!-- Toplam Mesafe (KM) -->
+      <div class="mb-2.5">
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="text-xs font-medium text-slate-500">Toplam Mesafe</span>
             <span id="routeSpinner" class="hidden w-3 h-3 border-2 border-navy-800 border-t-transparent rounded-full animate-spin"></span>
           </div>
-          <div class="mt-1 flex items-baseline space-x-1">
+          <div class="flex items-baseline space-x-1">
             <span id="distanceDisplay" class="text-xl font-extrabold text-navy-900">0</span>
             <span class="text-xs font-semibold text-slate-500">km</span>
-          </div>
-        </div>
-
-        <!-- Mazot Birim Fiyatı (₺/Lt) -->
-        <div class="bg-slate-50 border border-slate-200/80 focus-within:border-navy-800 focus-within:bg-white rounded-xl p-3 transition">
-          <div class="flex items-center justify-between">
-            <label for="dieselPriceInput" class="text-[11px] font-medium text-slate-500">Mazot Birim Fiyatı</label>
-            <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-            </svg>
-          </div>
-          <div class="mt-1 flex items-baseline space-x-1">
-            <input
-              id="dieselPriceInput"
-              type="number"
-              step="0.01"
-              min="0"
-              value="89.38"
-              oninput="calculatePrice()"
-              class="w-full bg-transparent text-xl font-extrabold text-navy-900 focus:outline-none"
-            />
-            <span class="text-xs font-semibold text-slate-500 shrink-0">₺/lt</span>
           </div>
         </div>
       </div>
@@ -419,31 +396,31 @@
             >
               <span>+ Barem Ekle</span>
             </button>
-          </div>
-
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
-            <div class="grid grid-cols-12 gap-2 text-[10px] font-bold text-slate-500 px-1">
-              <div class="col-span-4">Alt Sınır (KM)</div>
-              <div class="col-span-4">Üst Sınır (KM)</div>
-              <div class="col-span-3">Katsayı</div>
-              <div class="col-span-1 text-center">Sil</div>
+          <!-- Yakıt Çarpanı & Mazot Birim Fiyatı -->
+          <div class="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <label for="adminDieselPrice" class="block text-xs font-bold text-slate-700">Mazot Birim Fiyatı (₺/lt)</label>
+              <span class="text-[10px] text-slate-400 block mb-1.5">Güncel motorin litre fiyatı</span>
+              <input
+                id="adminDieselPrice"
+                type="number"
+                step="0.01"
+                min="0"
+                class="w-full px-3 py-1.5 text-sm font-bold text-navy-900 border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-navy-900 text-right"
+              />
             </div>
-            <div id="adminBaremList" class="space-y-2"></div>
-          </div>
 
-          <!-- Yakıt Çarpanı -->
-          <div class="mt-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between">
-            <div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
               <label for="adminFuelRatio" class="block text-xs font-bold text-slate-700">Yakıt Çarpanı (%35 = 0.35)</label>
-              <span class="text-[10px] text-slate-400">Barem KM × Yakıt Çarpanı × Mazot Fiyatı</span>
+              <span class="text-[10px] text-slate-400 block mb-1.5">Barem KM × Çarpan × Mazot</span>
+              <input
+                id="adminFuelRatio"
+                type="number"
+                step="0.01"
+                min="0"
+                class="w-full px-3 py-1.5 text-sm font-bold text-navy-900 border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-navy-900 text-right"
+              />
             </div>
-            <input
-              id="adminFuelRatio"
-              type="number"
-              step="0.01"
-              min="0"
-              class="w-28 px-3 py-2 text-sm font-bold text-navy-900 border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-navy-900 text-right"
-            />
           </div>
         </div>
 
@@ -537,9 +514,10 @@
 
     const DEFAULT_SETTINGS = {
       barems: JSON.parse(JSON.stringify(DEFAULT_BAREMS)),
-      fuelRatio: 0.35,  // Yakıt %35
-      googleApiKey: 'AIzaSyCAM5L2MMbMT0Qn4bCvo-5Q_3BdS0KgSQA', // Tüm ziyaretçilerde otomatik Google Maps için anahtarınızı buraya yazabilirsiniz
-      sheetApiUrl: '',  // Google E-Tablo Web App URL
+      dieselPrice: 89.38, // Mazot birim fiyatı (₺/lt) - sadece yönetici panelinde görünür
+      fuelRatio: 0.35,    // Yakıt %35
+      googleApiKey: 'AIzaSyCAM5L2MMbMT0Qn4bCvo-5Q_3BdS0KgSQA',   // Tüm ziyaretçilerde otomatik Google Maps için anahtarınızı buraya yazabilirsiniz
+      sheetApiUrl: '',    // Google E-Tablo Web App URL
       adminPassHash: DEFAULT_PASS_HASH
     };
 
@@ -635,7 +613,7 @@
         if (!res.ok) return;
         const data = await res.json();
         if (data.dieselPrice && !isNaN(parseFloat(data.dieselPrice))) {
-          document.getElementById('dieselPriceInput').value = parseFloat(data.dieselPrice).toFixed(2);
+          appSettings.dieselPrice = parseFloat(data.dieselPrice);
         }
         if (data.fuelRatio && !isNaN(parseFloat(data.fuelRatio))) {
           appSettings.fuelRatio = parseFloat(data.fuelRatio);
@@ -783,7 +761,7 @@
 
     // Google Maps kimlik doğrulama / alan adı / legacy API hatası yakalayıcı
     window.gm_authFailure = function () {
-      showToast('Google Maps API kısıtlaması algılandı. Ücretsiz harita motoruna geçildi.');
+      showToast('Google Maps Yetki Hatası: API anahtarı kısıtlamalarını veya faturalandırma hesabını kontrol edin.');
       fallbackToLeaflet();
     };
 
@@ -791,8 +769,10 @@
       if (e && e.message && (
         e.message.includes('ApiTargetBlockedMapError') ||
         e.message.includes('RefererNotAllowedMapError') ||
-        e.message.includes('InvalidKeyMapError')
+        e.message.includes('InvalidKeyMapError') ||
+        e.message.includes('BillingNotEnabledMapError')
       )) {
+        showToast('Google Maps Hatası: ' + e.message.split(':')[0]);
         fallbackToLeaflet();
       }
     });
@@ -1279,7 +1259,7 @@
 
     function computePriceForKm(kmVal) {
       const km = Math.max(0, Number(kmVal) || 0);
-      const dieselPrice = Math.max(0, parseFloat(document.getElementById('dieselPriceInput').value) || 0);
+      const dieselPrice = Math.max(0, parseFloat(appSettings.dieselPrice) || 0);
       const barems = (appSettings.barems && appSettings.barems.length > 0) ? appSettings.barems : DEFAULT_BAREMS;
       let baremMultiplier = barems[barems.length - 1].multiplier;
       for (let i = 0; i < barems.length; i++) {
@@ -1452,6 +1432,7 @@
       draftBarems = JSON.parse(JSON.stringify(appSettings.barems));
       renderAdminBarems();
 
+      document.getElementById('adminDieselPrice').value = appSettings.dieselPrice;
       document.getElementById('adminFuelRatio').value = appSettings.fuelRatio;
       document.getElementById('adminSheetUrl').value = appSettings.sheetApiUrl || '';
       document.getElementById('adminGoogleApiKey').value = appSettings.googleApiKey || '';
@@ -1581,6 +1562,7 @@
       const newPass = document.getElementById('adminNewPassword').value.trim();
 
       appSettings.barems = normalizeBarems(draftBarems);
+      appSettings.dieselPrice = Math.max(0, parseFloat(document.getElementById('adminDieselPrice').value) || 89.38);
       appSettings.fuelRatio = parseFloat(document.getElementById('adminFuelRatio').value) || 0.35;
       appSettings.googleApiKey = newKey;
       appSettings.sheetApiUrl = newSheetUrl;
@@ -1627,6 +1609,7 @@
       } catch (e) {}
       draftBarems = JSON.parse(JSON.stringify(appSettings.barems));
       renderAdminBarems();
+      document.getElementById('adminDieselPrice').value = appSettings.dieselPrice;
       document.getElementById('adminFuelRatio').value = appSettings.fuelRatio;
       document.getElementById('adminSheetUrl').value = '';
       document.getElementById('adminGoogleApiKey').value = '';
@@ -1651,10 +1634,9 @@
     function copyQuote() {
       const startName = document.getElementById('startInput').value || startPoint.name;
       const endName = document.getElementById('endInput').value || endPoint.name;
-      const diesel = document.getElementById('dieselPriceInput').value;
       const priceText = document.getElementById('totalPriceDisplay').textContent;
 
-      const summary = `${startName} → ${endName} | Mesafe: ${currentDistanceKm} km | Mazot: ${diesel} ₺/lt | Tahmini Nakliye Fiyatı: ${priceText} ₺`;
+      const summary = `${startName} → ${endName} | Mesafe: ${currentDistanceKm} km | Tahmini Nakliye Fiyatı: ${priceText} ₺`;
 
       const textarea = document.createElement('textarea');
       textarea.value = summary;
