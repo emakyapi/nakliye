@@ -344,7 +344,7 @@
           <div class="pt-1.5 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-400">
             <span class="flex items-center gap-1.5">
               <span id="liveFuelDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span id="liveFuelBadgeText">Ankara Opet Güncel Pompa Bazlı</span>
+              <span id="liveFuelBadgeText">Ankara Güncel Pompa Bazlı</span>
             </span>
             <span id="liveFuelDateText" class="font-medium text-slate-300"></span>
           </div>
@@ -688,6 +688,21 @@
       const extractOpetAnkaraMotorin = (htmlStr) => {
         if (!htmlStr) return null;
         try {
+          // 1. Önce düz metin / Jina Reader tablo satırlarından Opet satırını ara
+          const lines = htmlStr.split('\n');
+          for (const line of lines) {
+            if (/opet/i.test(line)) {
+              const prices = line.match(/[3-9][0-9][.,][0-9]{2}/g);
+              if (prices && prices.length > 0) {
+                // Genellikle 1. sütun Benzin, 2. sütun Motorin olur
+                const targetRaw = prices.length >= 2 ? prices[1] : prices[0];
+                const val = parseFloat(targetRaw.replace(',', '.'));
+                if (isValidPrice(val)) return val;
+              }
+            }
+          }
+
+          // 2. HTML DOM tablo satırlarından Opet satırını ara
           const doc = new DOMParser().parseFromString(htmlStr, 'text/html');
           const rows = Array.from(doc.querySelectorAll('tr'));
           for (const row of rows) {
@@ -705,45 +720,31 @@
         return null;
       };
 
-      const opetApiUrl = 'https://api.opet.com.tr/api/fuelprices/prices?ProvinceCode=6&IncludeAllProducts=true';
+      const targetSiteUrl = 'https://guncelakaryakitfiyatlari.com/ankara-akaryakit-fiyatlari/';
       const dovizUrl = 'https://www.doviz.com/akaryakit-fiyatlari/ankara';
 
       const sources = [
-        // Kaynak 1: Opet Resmi API (Doğrudan JSON - CORS açık)
+        // Kaynak 1: Jina AI Reader üzerinden guncelakaryakitfiyatlari.com (Tam CORS açık, Cloudflare geçer)
         async () => {
-          const res = await fetch(opetApiUrl, { headers: { 'Accept': 'application/json' } });
+          const res = await fetch('https://r.jina.ai/' + targetSiteUrl);
           if (!res.ok) return null;
-          return parseOpetJson(await res.json());
+          return extractOpetAnkaraMotorin(await res.text());
         },
-        // Kaynak 2: Opet Resmi API (CodeTabs Proxy üzerinden)
+        // Kaynak 2: Jina AI Reader üzerinden doviz.com Ankara Opet tablosu
         async () => {
-          const res = await fetch('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(opetApiUrl));
+          const res = await fetch('https://r.jina.ai/' + dovizUrl);
           if (!res.ok) return null;
-          return parseOpetJson(await res.json());
+          return extractOpetAnkaraMotorin(await res.text());
         },
-        // Kaynak 3: Açık Türkiye Akaryakıt JSON API (GitHub / jsDelivr CDN - Sıfır engel, %100 CORS)
+        // Kaynak 3: CorsProxy.io üzerinden guncelakaryakitfiyatlari.com
         async () => {
-          const res = await fetch('https://cdn.jsdelivr.net/gh/hasanadiguzel/akaryakit-fiyatlari@main/ankara.json');
+          const res = await fetch('https://corsproxy.io/?' + encodeURIComponent(targetSiteUrl));
           if (!res.ok) return null;
-          const json = await res.json();
-          const str = JSON.stringify(json);
-          const m = str.match(/"motorin"[^0-9]*([3-9][0-9][.,][0-9]{2})/i);
-          if (m) {
-            const val = parseFloat(m[1].replace(',', '.'));
-            if (isValidPrice(val)) return val;
-          }
-          return null;
+          return extractOpetAnkaraMotorin(await res.text());
         },
-        // Kaynak 4: Doviz.com Ankara Opet (AllOrigins JSON sarmalayıcı)
+        // Kaynak 4: CorsProxy.io üzerinden doviz.com Ankara
         async () => {
-          const res = await fetch('https://api.allorigins.win/get?url=' + encodeURIComponent(dovizUrl));
-          if (!res.ok) return null;
-          const json = await res.json();
-          return extractOpetAnkaraMotorin(json.contents);
-        },
-        // Kaynak 5: Doviz.com Ankara Opet (CodeTabs Proxy)
-        async () => {
-          const res = await fetch('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(dovizUrl));
+          const res = await fetch('https://corsproxy.io/?' + encodeURIComponent(dovizUrl));
           if (!res.ok) return null;
           return extractOpetAnkaraMotorin(await res.text());
         }
@@ -754,7 +755,7 @@
         try {
           const price = await Promise.race([
             fetcher(),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000))
+            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 7000))
           ]);
           if (isValidPrice(price)) {
             fetchedPrice = price;
@@ -770,9 +771,9 @@
 
       if (fetchedPrice) {
         appSettings.dieselPrice = fetchedPrice;
-        lastFuelSyncText = `Ankara Opet Motorin (${todayStr} ${timeStr})`;
+        lastFuelSyncText = `Ankara Motorin (${todayStr} ${timeStr})`;
         if (statusEl) statusEl.textContent = lastFuelSyncText;
-        if (liveBadgeText) liveBadgeText.textContent = 'Ankara Opet Güncel Pompa Bazlı';
+        if (liveBadgeText) liveBadgeText.textContent = 'Ankara Güncel Pompa Bazlı';
         if (liveDateText) liveDateText.textContent = todayStr;
 
         const adminInput = document.getElementById('adminDieselPrice');
@@ -785,7 +786,7 @@
         renderRouteAlternatives();
         calculatePrice();
         if (manualTrigger) {
-          showToast(`Ankara Opet Motorin fiyatı güncellendi: ${fetchedPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺/lt`);
+          showToast(`Ankara Motorin fiyatı güncellendi: ${fetchedPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺/lt`);
         }
       } else {
         lastFuelSyncText = 'Güncel kayıtlı pompa fiyatı aktif';
