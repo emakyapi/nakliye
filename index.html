@@ -1429,6 +1429,24 @@
       return pt.lng >= 29.08 || pt.lat < 40.88;
     }
 
+function isEuropeanSideOrThrace(pt) {
+      const nameNorm = (pt.name || '').toLocaleLowerCase('tr-TR');
+      // İsimden doğrudan Avrupa Yakası / Trakya tespiti (Anadolu yakası ilçeleri hariç)
+      const anatolianKeywords = ['anadolu', 'tuzla', 'pendik', 'kartal', 'maltepe', 'kadıköy', 'ümraniye', 'üsküdar', 'ataşehir', 'beykoz', 'çekmeköy', 'sancaktepe', 'sultanbeyli', 'şile', 'gebze', 'darıca', 'çayırova'];
+      const isExplicitAnatolia = anatolianKeywords.some(k => nameNorm.includes(k));
+      if (isExplicitAnatolia) return false;
+
+      const europeanKeywords = ['avrupa', 'hadımköy', 'ikitelli', 'arnavutköy', 'başakşehir', 'esenyurt', 'beylikdüzü', 'avcılar', 'küçükçekmece', 'büyükçekmece', 'silivri', 'çatalca', 'bakırköy', 'zeytinburnu', 'bağcılar', 'esenler', 'bayrampaşa', 'gaziosmanpaşa', 'sultangazi', 'eyüpsultan', 'kağıthane', 'şişli', 'beşiktaş', 'sarıyer', 'fatih', 'tekirdağ', 'çerkezköy', 'çorlu', 'edirne', 'kırklareli', 'lüleburgaz'];
+      if (europeanKeywords.some(k => nameNorm.includes(k))) return true;
+
+      // Genel "İstanbul" araması (41.0082, 28.9784) veya Boğaz'ın batısındaki tüm İstanbul/Trakya koordinatları
+      return pt.lat >= 40.96 && pt.lng <= 29.045;
+    }
+
+    function isAnatolianSideOrMainland(pt) {
+      return !isEuropeanSideOrThrace(pt) && (pt.lng >= 29.06 || pt.lat < 40.90);
+    }
+
     function requiresIstanbulThirdBridge(origin, destination) {
       return (isEuropeanSideOrThrace(origin) && isAnatolianSideOrMainland(destination)) ||
              (isAnatolianSideOrMainland(origin) && isEuropeanSideOrThrace(destination));
@@ -1557,9 +1575,9 @@
           units: 'METRIC'
         };
 
-        if (viaWaypoint) {
+          if (viaWaypoint) {
           body.intermediates = [{
-            via: true,
+            via: false,
             location: { latLng: { latitude: viaWaypoint.lat, longitude: viaWaypoint.lng } }
           }];
         }
