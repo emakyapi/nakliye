@@ -310,38 +310,31 @@
             <div id="routeAlternativesList" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto thin-scroll"></div>
           </div>
 
-          <!-- Maliyet Kırılımı (Yol/Yakıt + Otoyol/Köprü + Tonaj Birim) -->
-          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 flex flex-col gap-1.5 text-[11px]">
-            <div class="flex items-center justify-between text-slate-600">
+ <!-- Maliyet Kırılımı (Rotalardan Ayrışan Koyu Lacivert Kontrast Kart) -->
+          <div class="bg-navy-900 text-white border border-slate-700/80 rounded-xl p-3 shadow-inner flex flex-col gap-1.5 text-[11px]">
+            <div class="flex items-center justify-between text-slate-300">
               <span>Yol & Yakıt Navlun Bedeli</span>
-              <span id="baseFreightDisplay" class="font-bold text-navy-900">0,00 ₺ + KDV</span>
+              <span id="baseFreightDisplay" class="font-bold text-white">0,00 ₺ + KDV</span>
             </div>
-            <div class="flex items-center justify-between text-amber-700">
+            <div class="flex items-center justify-between text-amber-300">
               <div class="min-w-0 pr-2">
                 <span class="block font-semibold">Otoyol & Köprü Geçiş (4. Sınıf TIR)</span>
-                <span id="tollDetailLabel" class="text-[10px] text-slate-500 block truncate">Ücretli geçiş tespit edilmedi</span>
+                <span id="tollDetailLabel" class="text-[10px] text-slate-400 block truncate">Ücretli geçiş tespit edilmedi</span>
               </div>
               <span id="tollCostDisplay" class="font-bold shrink-0">+ 0,00 ₺ + KDV</span>
             </div>
-            <div class="pt-1.5 border-t border-slate-200 flex items-center justify-between">
-              <span class="font-semibold text-slate-600">TIR (27 Ton) Birim Fiyatı</span>
-              <span class="font-extrabold text-emerald-700"><span id="tonPriceDisplay">0,00</span> TL/TON + KDV</span>
+            <div class="pt-1.5 border-t border-white/15 flex items-center justify-between">
+              <span class="font-semibold text-slate-200">TIR (27 Ton) Birim Fiyatı</span>
+              <span class="font-extrabold text-emerald-400"><span id="tonPriceDisplay">0,00</span> TL/TON + KDV</span>
             </div>
-            <div class="pt-1 border-t border-slate-200/70 flex items-center justify-between text-[10px] text-slate-400">
-              <span class="flex items-center gap-1">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <div class="pt-1.5 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-400">
+              <span class="flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                 <span>Güncel Pompa & KGM 4. Sınıf Bazlı</span>
               </span>
-              <span id="liveFuelDateText" class="font-medium text-slate-500"></span>
+              <span id="liveFuelDateText" class="font-medium text-slate-300"></span>
             </div>
-          </div>
-        </div>
-      </div>
-
-    </div>
-  </div>
-
-  <!-- Yönetici Şifre Giriş Penceresi -->
+          </div>  <!-- Yönetici Şifre Giriş Penceresi -->
   <div id="adminLoginModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-xs rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
       <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between">
