@@ -565,9 +565,8 @@
     const STORAGE_KEY = 'emakyapi_nakliye_settings_v4';
     const AUTH_SESSION_KEY = 'emakyapi_nakliye_admin_auth';
 
-    // Yavuz Sultan Selim (3. Köprü) Çift Noktalı Zorunlu Geçiş Koordinatları (Anadolu -> Avrupa / Avrupa -> Anadolu)
-    const YSS_EAST_APPROACH = { lat: 41.1925, lng: 29.1550 }; // Poyrazköy / Riva O-7 Bağlantısı
-    const YSS_WEST_APPROACH = { lat: 41.2130, lng: 29.0750 }; // Garipçe / Uskumruköy O-7 Bağlantısı
+    // Yavuz Sultan Selim (3. Köprü) Tam Köprü Tabliyesi Koordinatı (O-7 Otoyolu Üzeri - Köy Yoluna Sapmaz)
+    const YSS_BRIDGE_CENTER = { lat: 41.2029, lng: 29.1116 };
 
     const DEFAULT_SETTINGS = {
       dieselPrice: 89.38,
@@ -1442,19 +1441,14 @@
       return !isEuropeanSideOrThrace(pt) && (pt.lng >= 29.06 || pt.lat < 40.90);
     }
 
-    function getMandatoryThirdBridgeWaypoints(origin, destination) {
+function getMandatoryThirdBridgeWaypoints(origin, destination) {
       const originIsEurope = isEuropeanSideOrThrace(origin);
       const destIsEurope = isEuropeanSideOrThrace(destination);
       const originIsAnatolia = isAnatolianSideOrMainland(origin);
       const destIsAnatolia = isAnatolianSideOrMainland(destination);
 
-      // Anadolu -> Avrupa: Önce Anadolu girişi (Poyrazköy), sonra Avrupa çıkışı (Garipçe)
-      if (originIsAnatolia && destIsEurope) {
-        return [YSS_EAST_APPROACH, YSS_WEST_APPROACH];
-      }
-      // Avrupa -> Anadolu: Önce Avrupa girişi (Garipçe), sonra Anadolu çıkışı (Poyrazköy)
-      if (originIsEurope && destIsAnatolia) {
-        return [YSS_WEST_APPROACH, YSS_EAST_APPROACH];
+      if ((originIsAnatolia && destIsEurope) || (originIsEurope && destIsAnatolia)) {
+        return [YSS_BRIDGE_CENTER];
       }
       return null;
     }
