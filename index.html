@@ -514,13 +514,14 @@
     // -------------------------------------------------------------------------
     // 1. VARSAYILAN AYARLAR & SHA-256 ŞİFRE YÖNETİMİ
     // -------------------------------------------------------------------------
-    const STORAGE_KEY = 'nakliye_hesap_settings_v4';
+    const STORAGE_KEY = 'nakliye_hesap_settings_v5';
     const DEFAULT_PASS_HASH = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4'; // "1234" SHA-256
 
     const DEFAULT_BAREMS = [
+      { maxKm: 250, multiplier: 2.30 },
       { maxKm: 600, multiplier: 2.00 },
-      { maxKm: 1000, multiplier: 1.75 },
-      { maxKm: 1500, multiplier: 1.60 },
+      { maxKm: 1500, multiplier: 1.80 },
+      { maxKm: 2000, multiplier: 1.60 },
       { maxKm: null, multiplier: 1.50 }
     ];
 
