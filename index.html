@@ -2,348 +2,387 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Nakliye Maliyet & Rota Hesaplama</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nakliye & Rota Hesaplama</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Leaflet Harita Kütüphanesi (API anahtarsız çalışır + Google Maps API geçiş desteği) -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Leaflet Harita Kütüphanesi (API Anahtarı Yoksa veya Kısıtlıysa Yedek Motor) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
   <script>
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'sans-serif'],
+            sans: ['Inter', 'sans-serif']
           },
           colors: {
             navy: {
-              950: '#07172C',
-              900: '#0B2545',
-              800: '#13315C',
-              700: '#1D4E89',
-              50: '#F4F7FB'
+              50: '#f0f4f8',
+              100: '#d9e2ec',
+              200: '#bcccdc',
+              700: '#243b53',
+              800: '#102a43',
+              900: '#0b192c',
+              950: '#060e1a'
             }
           }
         }
       }
-    }
+    };
   </script>
+
   <style>
     html, body {
       height: 100%;
       margin: 0;
       padding: 0;
+      font-family: 'Inter', sans-serif;
       overflow: hidden;
+      background-color: #f1f5f9;
     }
-    #mapContainer, #leafletMap, #googleMapCanvas {
+
+    #map {
+      position: fixed;
+      inset: 0;
       width: 100%;
       height: 100%;
       z-index: 1;
     }
+
+    /* Özel Harita İğneleri (Leaflet) */
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      box-shadow: 0 6px 14px rgba(11, 25, 44, 0.35);
+      border: 2.5px solid #ffffff;
+    }
+    .custom-pin span {
+      transform: rotate(45deg);
+      font-weight: 800;
+      font-size: 13px;
+      color: #ffffff;
+      line-height: 1;
+    }
+    .pin-start {
+      background-color: #059669;
+    }
+    .pin-end {
+      background-color: #0b192c;
+    }
+
+    /* Leaflet kontrollerini sağ alta al */
+    .leaflet-top.leaflet-left {
+      top: auto !important;
+      left: auto !important;
+      bottom: 24px !important;
+      right: 16px !important;
+    }
     .leaflet-control-attribution {
       font-size: 10px !important;
       background: rgba(255, 255, 255, 0.75) !important;
-      backdrop-filter: blur(4px);
+      border-radius: 8px 0 0 0 !important;
     }
-    .custom-pin {
-      background: transparent;
-      border: none;
+
+    /* Kaydırma çubuğu gizleme */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
     }
-    input[type=number]::-webkit-inner-spin-button,
-    input[type=number]::-webkit-outer-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
-    }
-    input[type=number] {
-      -moz-appearance: textfield;
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
   </style>
 </head>
-<body class="font-sans text-slate-900 bg-slate-100 antialiased select-none sm:select-auto">
+<body class="text-slate-800 antialiased select-none">
 
-  <!-- TAM EKRAN HARİTA ALANI -->
-  <div id="mapContainer" class="relative w-full h-full">
-    <div id="leafletMap"></div>
-    <div id="googleMapCanvas" class="hidden"></div>
+  <!-- Tam Ekran Harita -->
+  <div id="map"></div>
 
-    <!-- SOL ÜST YÜZEN KART (Google Maps Yol Tarifi Sadeliğinde) -->
-    <div class="fixed top-3 left-3 right-3 sm:right-auto sm:top-4 sm:left-4 sm:w-[390px] z-30 flex flex-col gap-2.5 pointer-events-none">
-      
-      <!-- Ana Beyaz Kart -->
-      <div class="bg-white/95 backdrop-blur-md rounded-2xl shadow-[0_8px_30px_rgb(11,37,69,0.16)] border border-slate-200/90 p-4 pointer-events-auto">
-        
-        <!-- Başlık & Yönetici Ayar İkonu -->
-        <div class="flex items-center justify-between mb-3">
-          <div class="flex items-center space-x-2">
-            <div class="w-7 h-7 rounded-lg bg-navy-900 text-white flex items-center justify-center">
-              <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 0 1-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 0 0-3.213-9.193 2.056 2.056 0 0 0-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 0 0-10.026 0 1.106 1.106 0 0 0-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
-              </svg>
-            </div>
-            <span class="text-sm font-bold text-navy-900 tracking-tight">Nakliye & Rota Hesaplama</span>
+  <!-- Sol Üst Minimal Hesaplama Kartı -->
+  <div class="fixed top-3 left-3 right-3 sm:top-5 sm:left-5 sm:right-auto sm:w-[410px] z-20 pointer-events-none max-h-[calc(100vh-24px)] flex flex-col">
+    <div class="bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200/80 p-4 sm:p-5 pointer-events-auto overflow-y-auto no-scrollbar">
+
+      <!-- Başlık & Harita Nokta Seçim Durumu + Gizli Yönetici Butonu -->
+      <div class="flex items-center justify-between mb-3.5 gap-2">
+        <div class="flex items-center space-x-2 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-navy-900 text-white flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+            </svg>
           </div>
-
-          <div class="flex items-center space-x-1">
-            <!-- Haritadan Tıklama Modu Bilgisi -->
-            <span id="clickHintBadge" class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
-              Harita: Başlangıç Seç
-            </span>
-            <!-- Yönetici Paneli Butonu (Sadece ?yonetici=1 URL parametresi ile veya gizli kısayolla görünür) -->
-            <button type="button" id="adminTriggerBtn" onclick="openAdminModal()" title="Yönetici Paneli" class="hidden inline-flex items-center space-x-1 px-2 py-1 text-slate-500 hover:text-navy-900 hover:bg-slate-100 rounded-lg transition">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-              </svg>
-              <span class="text-[11px] font-semibold">Yönetici</span>
-            </button>
-          </div>
+          <h1 class="text-sm font-bold text-navy-900 tracking-tight truncate">Nakliye & Rota Hesaplama</h1>
         </div>
 
-        <!-- KONUM ARAMA KUTULARI (Google Maps Yol Tarifi Düzeni) -->
-        <div class="relative flex items-center gap-2">
-          <!-- Sol Dikey Nokta Çizgisi -->
-          <div class="flex flex-col items-center justify-between py-2.5 shrink-0">
-            <span class="w-3 h-3 rounded-full border-[3px] border-emerald-600 bg-white"></span>
-            <span class="w-0.5 h-6 bg-slate-300 my-0.5"></span>
-            <span class="w-3 h-3 rounded-full bg-navy-900"></span>
-          </div>
-
-          <!-- Orta Input Alanları -->
-          <div class="flex-grow space-y-2 relative">
-            <!-- 1. Başlangıç Noktası -->
-            <div class="relative flex items-center">
-              <input
-                type="text"
-                id="originInput"
-                value="Ankara"
-                autocomplete="off"
-                placeholder="Başlangıç firma, il, ilçe veya adres..."
-                oninput="handleSearchInput('origin', this.value)"
-                onfocus="handleInputFocus('origin')"
-                onkeydown="handleSearchKeydown(event, 'origin')"
-                class="w-full bg-slate-100/90 hover:bg-slate-100 focus:bg-white border border-slate-200 focus:border-navy-800 rounded-xl pl-3 pr-14 py-2 text-xs sm:text-sm font-semibold text-navy-900 outline-none transition"
-              />
-              <button
-                type="button"
-                id="clearOriginBtn"
-                onclick="clearSearchInput('origin')"
-                title="Temizle"
-                class="hidden absolute right-8 p-1 rounded-md text-slate-400 hover:text-navy-900 hover:bg-slate-200/70 transition"
-              >
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                id="pinOriginBtn"
-                onclick="activatePinPick('origin')"
-                title="Haritadan Başlangıç Noktası Seç"
-                class="absolute right-1.5 p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-100/80 transition"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
-                </svg>
-              </button>
-              <!-- Otomatik Tamamlama Açılır Listesi (Başlangıç) -->
-              <div id="originSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white rounded-xl shadow-2xl border border-slate-200 max-h-60 overflow-y-auto z-50 divide-y divide-slate-100"></div>
-            </div>
-
-            <!-- 2. Bitiş Noktası -->
-            <div class="relative flex items-center">
-              <input
-                type="text"
-                id="destInput"
-                value="Samsun"
-                autocomplete="off"
-                placeholder="Bitiş firma, il, ilçe veya adres..."
-                oninput="handleSearchInput('dest', this.value)"
-                onfocus="handleInputFocus('dest')"
-                onkeydown="handleSearchKeydown(event, 'dest')"
-                class="w-full bg-slate-100/90 hover:bg-slate-100 focus:bg-white border border-slate-200 focus:border-navy-800 rounded-xl pl-3 pr-14 py-2 text-xs sm:text-sm font-semibold text-navy-900 outline-none transition"
-              />
-              <button
-                type="button"
-                id="clearDestBtn"
-                onclick="clearSearchInput('dest')"
-                title="Temizle"
-                class="hidden absolute right-8 p-1 rounded-md text-slate-400 hover:text-navy-900 hover:bg-slate-200/70 transition"
-              >
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                id="pinDestBtn"
-                onclick="activatePinPick('dest')"
-                title="Haritadan Bitiş Noktası Seç"
-                class="absolute right-1.5 p-1.5 rounded-lg text-navy-800 hover:bg-navy-50 transition"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
-                </svg>
-              </button>
-              <!-- Otomatik Tamamlama Açılır Listesi (Bitiş) -->
-              <div id="destSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white rounded-xl shadow-2xl border border-slate-200 max-h-60 overflow-y-auto z-50 divide-y divide-slate-100"></div>
-            </div>
-          </div>
-
-          <!-- Sağ Yön Değiştirme (Swap) İkonu -->
+        <div class="flex items-center space-x-1.5 shrink-0">
           <button
             type="button"
-            onclick="swapLocations()"
-            title="Başlangıç ve Bitişi Değiştir"
-            class="p-2 text-slate-500 hover:text-navy-900 hover:bg-slate-100 rounded-xl transition shrink-0"
+            id="mapPickBadge"
+            onclick="toggleMapPickMode()"
+            title="Haritaya tıklayarak Başlangıç veya Bitiş noktasını seçin"
+            class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition"
           >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+            Harita: Başlangıç Seç
+          </button>
+
+          <!-- Sadece ?yonetici=1 parametresiyle açıldığında görünür -->
+          <button
+            type="button"
+            id="adminTriggerBtn"
+            onclick="openAdminModal()"
+            title="Yönetici Ayarları"
+            class="hidden p-1.5 rounded-xl bg-slate-100 hover:bg-navy-900 hover:text-white text-slate-600 transition items-center space-x-1 px-2"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
             </svg>
+            <span class="text-[11px] font-semibold">Yönetici</span>
           </button>
         </div>
+      </div>
 
-        <!-- İnce Ayırıcı -->
-        <div class="my-3.5 border-t border-slate-100"></div>
-
-        <!-- SADECE 3 TEMEL SONUÇ BİLGİSİ -->
-        <div class="space-y-2.5">
-          <!-- Üst İkili: Toplam Mesafe & Mazot Birim Fiyatı -->
-          <div class="grid grid-cols-2 gap-2.5">
-            <!-- 1. Toplam Mesafe (KM) -->
-            <div class="bg-navy-50/90 border border-slate-200/80 rounded-xl px-3 py-2.5">
-              <span class="block text-[11px] font-medium text-slate-500">Toplam Mesafe</span>
-              <div class="flex items-baseline space-x-1 mt-0.5">
-                <span id="distanceDisplay" class="text-lg font-extrabold text-navy-900">405</span>
-                <span class="text-xs font-bold text-slate-500">km</span>
-              </div>
-            </div>
-
-            <!-- 2. Mazot Birim Fiyatı (Tıklayıp anında düzenlenebilir) -->
-            <label for="dieselPriceInput" class="bg-navy-50/90 hover:bg-navy-50 border border-slate-200/80 focus-within:border-navy-800 focus-within:bg-white rounded-xl px-3 py-2.5 cursor-text transition block">
-              <div class="flex items-center justify-between">
-                <span class="text-[11px] font-medium text-slate-500">Mazot Birim Fiyatı</span>
-                <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
-                </svg>
-              </div>
-              <div class="flex items-baseline space-x-1 mt-0.5">
-                <input
-                  type="number"
-                  id="dieselPriceInput"
-                  step="0.01"
-                  min="1"
-                  max="500"
-                  value="89.38"
-                  oninput="calculatePrice()"
-                  class="w-16 bg-transparent text-lg font-extrabold text-navy-900 outline-none p-0"
-                />
-                <span class="text-xs font-bold text-slate-500">₺/lt</span>
-              </div>
-            </label>
-          </div>
-
-          <!-- 3. Tahmini Nakliye Fiyatı Kartı -->
-          <div class="bg-navy-900 text-white rounded-xl px-4 py-3 flex items-center justify-between gap-2 shadow-md">
-            <div>
-              <span class="block text-[11px] font-medium text-sky-200/80">Tahmini Nakliye Fiyatı</span>
-              <div class="flex items-baseline space-x-1 mt-0.5">
-                <span id="totalPriceDisplay" class="text-2xl font-extrabold tracking-tight text-white">25.339,23</span>
-                <span class="text-sm font-bold text-sky-300">₺</span>
-              </div>
-            </div>
-
-            <!-- Sade Teklif Özeti Kopyala & Google Haritalar Butonları -->
-            <div class="flex items-center space-x-1.5 shrink-0">
-              <a
-                id="openGmapsLink"
-                href="https://www.google.com/maps/dir/?api=1&origin=39.9334,32.8597&destination=41.2928,36.3313&travelmode=driving"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Google Haritalar'da Aç"
-                class="inline-flex items-center justify-center bg-white/10 hover:bg-white/20 text-sky-200 hover:text-white p-2 rounded-xl border border-white/15 transition"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-                </svg>
-              </a>
+      <!-- Başlangıç & Bitiş Arama Kutuları -->
+      <div class="relative flex items-center gap-2">
+        <div class="flex-1 space-y-2.5">
+          <!-- Başlangıç -->
+          <div class="relative">
+            <div class="flex items-center bg-slate-50 border border-slate-200 focus-within:border-emerald-600 focus-within:bg-white rounded-xl px-3 py-2.5 transition">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 mr-2.5 shrink-0"></span>
+              <input
+                id="startInput"
+                type="text"
+                placeholder="Başlangıç: Firma adı, il, ilçe..."
+                autocomplete="off"
+                onfocus="setPickTarget('start')"
+                oninput="handleSearchInput('start', this.value)"
+                class="w-full bg-transparent text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none"
+              />
               <button
                 type="button"
-                onclick="copySummary()"
-                title="Teklif Özetini Kopyala"
-                class="inline-flex items-center space-x-1.5 bg-white/10 hover:bg-white/20 active:bg-white/25 text-white text-xs font-semibold px-3 py-2 rounded-xl border border-white/15 transition"
+                onclick="clearInput('start')"
+                id="clearStartBtn"
+                class="text-slate-400 hover:text-slate-600 p-1"
+                title="Temizle"
               >
-                <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184" />
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
-                <span>Kopyala</span>
+              </button>
+              <button
+                type="button"
+                onclick="activatePinPick('start')"
+                class="ml-1 text-emerald-700 hover:bg-emerald-50 p-1 rounded-lg transition"
+                title="Haritadan Başlangıç Seç"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
               </button>
             </div>
+            <!-- Otomatik Tamamlama Listesi -->
+            <ul
+              id="startSuggestions"
+              class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto z-30 divide-y divide-slate-100"
+            ></ul>
+          </div>
+
+          <!-- Dikey Bağlantı Çizgisi -->
+          <div class="absolute left-[16px] top-[34px] w-[1.5px] h-[24px] bg-slate-300 pointer-events-none"></div>
+
+          <!-- Bitiş -->
+          <div class="relative">
+            <div class="flex items-center bg-slate-50 border border-slate-200 focus-within:border-navy-900 focus-within:bg-white rounded-xl px-3 py-2.5 transition">
+              <span class="w-2.5 h-2.5 rounded-full bg-navy-900 mr-2.5 shrink-0"></span>
+              <input
+                id="endInput"
+                type="text"
+                placeholder="Bitiş: Firma adı, il, ilçe..."
+                autocomplete="off"
+                onfocus="setPickTarget('end')"
+                oninput="handleSearchInput('end', this.value)"
+                class="w-full bg-transparent text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                onclick="clearInput('end')"
+                id="clearEndBtn"
+                class="text-slate-400 hover:text-slate-600 p-1"
+                title="Temizle"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onclick="activatePinPick('end')"
+                class="ml-1 text-navy-800 hover:bg-slate-200/70 p-1 rounded-lg transition"
+                title="Haritadan Bitiş Seç"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </button>
+            </div>
+            <!-- Otomatik Tamamlama Listesi -->
+            <ul
+              id="endSuggestions"
+              class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto z-30 divide-y divide-slate-100"
+            ></ul>
           </div>
         </div>
-      </div>
 
-      <!-- Rota Hesaplanıyor Mini Göstergesi -->
-      <div id="routeSpinner" class="hidden self-start bg-navy-900/90 text-white text-xs font-medium px-3 py-1.5 rounded-full shadow-md flex items-center space-x-2 pointer-events-none">
-        <svg class="animate-spin h-3.5 w-3.5 text-sky-300" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-        </svg>
-        <span>Rota hesaplanıyor...</span>
-      </div>
-    </div>
-
-    <!-- Bildirim Mesajı (Toast) -->
-    <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 translate-y-2">
-      <div id="toastText" class="bg-navy-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg border border-navy-700"></div>
-    </div>
-  </div>
-
-  <!-- YÖNETİCİ ŞİFRE GİRİŞ MODALI -->
-  <div id="adminLoginModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
-    <div onclick="closeAdminLoginModal()" class="fixed inset-0 bg-navy-950/60 backdrop-blur-xs"></div>
-    <div class="relative bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-slate-200 z-10 space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <div class="flex items-center space-x-2.5">
-          <div class="w-8 h-8 rounded-xl bg-navy-900 text-white flex items-center justify-center">
-            <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-            </svg>
-          </div>
-          <div>
-            <h3 class="text-sm font-bold text-navy-900">Yönetici Girişi</h3>
-            <p class="text-[11px] text-slate-500">Ayarlara erişmek için şifrenizi girin</p>
-          </div>
-        </div>
-        <button type="button" onclick="closeAdminLoginModal()" class="text-slate-400 hover:text-navy-900 p-1.5 rounded-lg hover:bg-slate-100 transition">
+        <!-- Yön Değiştir Butonu -->
+        <button
+          type="button"
+          onclick="swapLocations()"
+          title="Başlangıç ve Bitiş Noktasını Değiştir"
+          class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition shrink-0"
+        >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
           </svg>
         </button>
       </div>
 
-      <form onsubmit="verifyAdminPassword(event)" class="space-y-3">
-        <div>
-          <label for="adminPasswordPromptInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Yönetici Şifresi</label>
-          <input
-            type="password"
-            id="adminPasswordPromptInput"
-            placeholder="••••••"
-            autocomplete="current-password"
-            class="w-full bg-slate-100 focus:bg-white border border-slate-200 focus:border-navy-800 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-navy-900 outline-none transition"
-          />
-          <p id="adminLoginError" class="hidden text-[11px] font-semibold text-rose-600 mt-1.5">Hatalı şifre girdiniz, lütfen tekrar deneyin.</p>
+      <!-- Ayırıcı -->
+      <div class="border-t border-slate-100 my-3.5"></div>
+
+      <!-- Alternatif Rotalar Seçici -->
+      <div id="alternativeRoutesWrapper" class="hidden mb-2.5">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-semibold text-slate-500">Rota Seçenekleri</span>
+          <span id="routeCountBadge" class="text-[10px] font-bold text-navy-800 bg-slate-100 px-2 py-0.5 rounded-full">1 rota</span>
+        </div>
+        <div id="alternativeRoutesList" class="grid grid-cols-1 gap-1.5 max-h-32 overflow-y-auto no-scrollbar"></div>
+      </div>
+
+      <!-- 3 Temel Bilgi: KM + Mazot Birim Fiyat + Tahmini Nakliye Fiyatı -->
+      <div class="grid grid-cols-2 gap-2.5 mb-2.5">
+        <!-- Toplam Mesafe (KM) -->
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-medium text-slate-500">Toplam Mesafe</span>
+            <span id="routeSpinner" class="hidden w-3 h-3 border-2 border-navy-800 border-t-transparent rounded-full animate-spin"></span>
+          </div>
+          <div class="mt-1 flex items-baseline space-x-1">
+            <span id="distanceDisplay" class="text-xl font-extrabold text-navy-900">0</span>
+            <span class="text-xs font-semibold text-slate-500">km</span>
+          </div>
         </div>
 
-        <div class="flex items-center justify-end space-x-2 pt-2">
-          <button type="button" onclick="closeAdminLoginModal()" class="text-xs font-semibold text-slate-600 hover:bg-slate-100 px-3.5 py-2 rounded-xl transition">
+        <!-- Mazot Birim Fiyatı (₺/Lt) -->
+        <div class="bg-slate-50 border border-slate-200/80 focus-within:border-navy-800 focus-within:bg-white rounded-xl p-3 transition">
+          <div class="flex items-center justify-between">
+            <label for="dieselPriceInput" class="text-[11px] font-medium text-slate-500">Mazot Birim Fiyatı</label>
+            <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+            </svg>
+          </div>
+          <div class="mt-1 flex items-baseline space-x-1">
+            <input
+              id="dieselPriceInput"
+              type="number"
+              step="0.01"
+              min="0"
+              value="89.38"
+              oninput="calculatePrice()"
+              class="w-full bg-transparent text-xl font-extrabold text-navy-900 focus:outline-none"
+            />
+            <span class="text-xs font-semibold text-slate-500 shrink-0">₺/lt</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tahmini Nakliye Fiyatı -->
+      <div class="bg-navy-900 text-white rounded-xl p-3.5 flex items-center justify-between shadow-md">
+        <div>
+          <span class="text-[11px] font-medium text-navy-200 block">Tahmini Nakliye Fiyatı</span>
+          <div class="mt-0.5 flex items-baseline space-x-1">
+            <span id="totalPriceDisplay" class="text-2xl font-extrabold tracking-tight">0,00</span>
+            <span class="text-sm font-bold text-navy-200">₺</span>
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-1.5">
+          <a
+            id="gmapsExternalBtn"
+            href="https://www.google.com/maps/dir/Ankara/Samsun"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Google Haritalar'da Aç"
+            class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+            </svg>
+          </a>
+          <button
+            type="button"
+            onclick="copyQuote()"
+            class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition flex items-center space-x-1.5"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span>Kopyala</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Yönetici Şifre Giriş Modalı -->
+  <div id="adminLoginModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden">
+      <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <h2 class="text-sm font-bold tracking-tight">Yönetici Girişi</h2>
+        </div>
+        <button type="button" onclick="closeAdminLoginModal()" class="text-navy-200 hover:text-white p-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form onsubmit="submitAdminLogin(event)" class="p-5 space-y-4">
+        <div>
+          <label for="adminLoginPasswordInput" class="block text-xs font-semibold text-slate-600 mb-1.5">Yönetici Şifresi</label>
+          <input
+            id="adminLoginPasswordInput"
+            type="password"
+            placeholder="Şifrenizi girin..."
+            class="w-full px-3.5 py-2.5 text-sm font-semibold border border-slate-300 rounded-xl focus:outline-none focus:border-navy-900"
+            required
+          />
+          <p class="text-[11px] text-slate-400 mt-1.5">İlk kurulum varsayılan şifresi: <span class="font-semibold text-slate-600">1234</span></p>
+        </div>
+
+        <div class="flex items-center justify-end space-x-2">
+          <button type="button" onclick="closeAdminLoginModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
             İptal
           </button>
-          <button type="submit" class="text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 px-4 py-2 rounded-xl shadow-sm transition">
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-navy-900 hover:bg-navy-800 text-white transition">
             Giriş Yap
           </button>
         </div>
@@ -351,175 +390,127 @@
     </div>
   </div>
 
-  <!-- YÖNETİCİ PANELİ MODAL (Barem Katsayıları, Yakıt Oranı & Google Maps API) -->
-  <div id="adminModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
-    <div onclick="closeAdminModal()" class="fixed inset-0 bg-navy-950/60 backdrop-blur-xs"></div>
-    <div class="relative bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 z-10 space-y-5 max-h-[92vh] overflow-y-auto">
-      
+  <!-- Yönetici Ayar Paneli Modalı -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
       <!-- Modal Başlık -->
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <div class="flex items-center space-x-2.5">
-          <div class="w-8 h-8 rounded-xl bg-navy-900 text-white flex items-center justify-center">
-            <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
-            </svg>
-          </div>
-          <div>
-            <h3 class="text-sm font-bold text-navy-900">Yönetici Ayar Paneli</h3>
-            <p class="text-[11px] text-slate-500">Barem katsayıları, yakıt oranı ve harita motoru yönetimi</p>
-          </div>
+      <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold tracking-tight">Yönetici Ayar Paneli</h2>
+          <p class="text-[11px] text-navy-200 mt-0.5">Dinamik Barem Katsayıları, Merkezi E-Tablo & Google Maps</p>
         </div>
-        <button onclick="closeAdminModal()" class="text-slate-400 hover:text-navy-900 p-1.5 rounded-lg hover:bg-slate-100 transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+        <button type="button" onclick="closeAdminModal()" class="text-navy-200 hover:text-white p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
       </div>
 
-      <!-- BÖLÜM 1: Barem Katsayıları ve Yakıt Oranı -->
-      <div class="space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-navy-900 uppercase tracking-wider">1. Hesaplama Katsayıları</span>
-          <button type="button" onclick="resetDefaultRates()" class="text-[11px] font-semibold text-sky-700 hover:text-navy-900 underline">
-            Varsayılanlara Dön
-          </button>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <!-- 0 - 600 KM Katsayısı -->
-          <div class="bg-slate-50 border border-slate-200/90 rounded-xl p-3">
-            <label for="rateTier1Input" class="block text-[11px] font-semibold text-slate-600 mb-1">0 – 600 KM Katsayısı</label>
-            <div class="flex items-center space-x-1.5">
-              <span class="text-xs font-bold text-slate-400">×</span>
-              <input
-                type="number"
-                id="rateTier1Input"
-                step="0.01"
-                min="0.1"
-                max="20"
-                value="2.00"
-                oninput="updateFormulaPreview()"
-                class="w-full bg-white border border-slate-200 focus:border-navy-800 rounded-lg px-2.5 py-1.5 text-sm font-extrabold text-navy-900 outline-none"
-              />
-            </div>
-          </div>
-
-          <!-- 600 - 1000 KM Katsayısı -->
-          <div class="bg-slate-50 border border-slate-200/90 rounded-xl p-3">
-            <label for="rateTier2Input" class="block text-[11px] font-semibold text-slate-600 mb-1">600 – 1000 KM Katsayısı</label>
-            <div class="flex items-center space-x-1.5">
-              <span class="text-xs font-bold text-slate-400">×</span>
-              <input
-                type="number"
-                id="rateTier2Input"
-                step="0.01"
-                min="0.1"
-                max="20"
-                value="1.75"
-                oninput="updateFormulaPreview()"
-                class="w-full bg-white border border-slate-200 focus:border-navy-800 rounded-lg px-2.5 py-1.5 text-sm font-extrabold text-navy-900 outline-none"
-              />
-            </div>
-          </div>
-
-          <!-- 1000+ KM Katsayısı -->
-          <div class="bg-slate-50 border border-slate-200/90 rounded-xl p-3">
-            <label for="rateTier3Input" class="block text-[11px] font-semibold text-slate-600 mb-1">1000+ KM Katsayısı</label>
-            <div class="flex items-center space-x-1.5">
-              <span class="text-xs font-bold text-slate-400">×</span>
-              <input
-                type="number"
-                id="rateTier3Input"
-                step="0.01"
-                min="0.1"
-                max="20"
-                value="1.50"
-                oninput="updateFormulaPreview()"
-                class="w-full bg-white border border-slate-200 focus:border-navy-800 rounded-lg px-2.5 py-1.5 text-sm font-extrabold text-navy-900 outline-none"
-              />
-            </div>
-          </div>
-
-          <!-- Yakıt Oranı (0,35) -->
-          <div class="bg-slate-50 border border-slate-200/90 rounded-xl p-3">
-            <label for="fuelRatioInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Yakıt Çarpanı (%35 = 0.35)</label>
-            <div class="flex items-center space-x-1.5">
-              <span class="text-xs font-bold text-slate-400">×</span>
-              <input
-                type="number"
-                id="fuelRatioInput"
-                step="0.01"
-                min="0.01"
-                max="5"
-                value="0.35"
-                oninput="updateFormulaPreview()"
-                class="w-full bg-white border border-slate-200 focus:border-navy-800 rounded-lg px-2.5 py-1.5 text-sm font-extrabold text-navy-900 outline-none"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- Canlı Formül Önizleme Kutusu -->
-        <div class="bg-navy-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-[11px] text-slate-600 flex items-center justify-between">
-          <span>Aktif Formül: <strong class="text-navy-900">Mesafe × Barem × Yakıt Oranı × Mazot</strong></span>
-          <span id="formulaPreviewTag" class="font-mono font-bold text-navy-800">2.00 | 1.75 | 1.50 | 0.35</span>
-        </div>
-      </div>
-
-      <!-- BÖLÜM 2: Google E-Tablo Canlı Senkronizasyon & Google Maps API -->
-      <div class="space-y-2.5 pt-2 border-t border-slate-100">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-navy-900 uppercase tracking-wider">2. Merkezi Veri & Google Maps</span>
-          <span id="gmapsStatusBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-            Ücretsiz Harita Aktif
-          </span>
-        </div>
+      <!-- Modal İçerik -->
+      <div class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <!-- 1. Dinamik Barem Katsayıları ve Yakıt Oranı -->
         <div>
-          <label for="sheetApiUrlInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Google E-Tablo Web App URL (Tüm Müşteriler İçin Ortak Veri)</label>
-          <input
-            type="text"
-            id="sheetApiUrlInput"
-            placeholder="https://script.google.com/macros/s/.../exec"
-            class="w-full bg-slate-100 focus:bg-white border border-slate-200 focus:border-navy-800 rounded-xl px-3.5 py-2 text-xs font-mono text-navy-900 outline-none"
-          />
-        </div>
-        <div>
-          <label for="googleApiKeyInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Google Maps API Anahtarı (Alan Adı Kısıtlamalı)</label>
-          <input
-            type="text"
-            id="googleApiKeyInput"
-            placeholder="AIzaSy... (Google Maps API Anahtarı)"
-            class="w-full bg-slate-100 focus:bg-white border border-slate-200 focus:border-navy-800 rounded-xl px-3.5 py-2 text-xs font-mono text-navy-900 outline-none"
-          />
-        </div>
-      </div>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold text-navy-900 uppercase tracking-wider">1. Hesaplama Baremleri & Yakıt Çarpanı</h3>
+            <button
+              type="button"
+              onclick="addBaremRow()"
+              class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition flex items-center space-x-1"
+            >
+              <span>+ Barem Ekle</span>
+            </button>
+          </div>
 
-      <!-- BÖLÜM 3: Yönetici Şifresi Değiştirme (SHA-256 Korumalı) -->
-      <div class="space-y-2 pt-2 border-t border-slate-100">
-        <span class="block text-xs font-bold text-navy-900 uppercase tracking-wider">3. Yönetici Şifresi Güncelle</span>
-        <div class="flex items-center gap-2">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
+            <div class="grid grid-cols-12 gap-2 text-[10px] font-bold text-slate-500 px-1">
+              <div class="col-span-4">Alt Sınır (KM)</div>
+              <div class="col-span-4">Üst Sınır (KM)</div>
+              <div class="col-span-3">Katsayı</div>
+              <div class="col-span-1 text-center">Sil</div>
+            </div>
+            <div id="adminBaremList" class="space-y-2"></div>
+          </div>
+
+          <!-- Yakıt Çarpanı -->
+          <div class="mt-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+            <div>
+              <label for="adminFuelRatio" class="block text-xs font-bold text-slate-700">Yakıt Çarpanı (%35 = 0.35)</label>
+              <span class="text-[10px] text-slate-400">Barem KM × Yakıt Çarpanı × Mazot Fiyatı</span>
+            </div>
+            <input
+              id="adminFuelRatio"
+              type="number"
+              step="0.01"
+              min="0"
+              class="w-28 px-3 py-2 text-sm font-bold text-navy-900 border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-navy-900 text-right"
+            />
+          </div>
+        </div>
+
+        <div class="border-t border-slate-100"></div>
+
+        <!-- 2. Merkezi Veri Kaynağı & Google Maps API -->
+        <div>
+          <h3 class="text-xs font-bold text-navy-900 uppercase tracking-wider mb-2.5">2. Merkezi Veri & Google Maps</h3>
+          <div class="space-y-2.5">
+            <div>
+              <label for="adminSheetUrl" class="block text-[11px] font-semibold text-slate-600 mb-1">Google E-Tablo Web App URL (Opsiyonel - Tüm Müşterilere Canlı Senkron)</label>
+              <input
+                id="adminSheetUrl"
+                type="url"
+                placeholder="https://script.google.com/macros/s/.../exec"
+                class="w-full px-3 py-2 text-xs font-medium text-slate-800 border border-slate-200 rounded-xl focus:outline-none focus:border-navy-900"
+              />
+            </div>
+
+            <div>
+              <label for="adminGoogleApiKey" class="block text-[11px] font-semibold text-slate-600 mb-1">Google Maps API Anahtarı (Firma & İşletme Arama)</label>
+              <input
+                id="adminGoogleApiKey"
+                type="text"
+                placeholder="AIzaSy..."
+                class="w-full px-3 py-2 text-xs font-mono text-slate-800 border border-slate-200 rounded-xl focus:outline-none focus:border-navy-900"
+              />
+            </div>
+          </div>
+
+          <div class="mt-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[11px] text-slate-600 flex items-center justify-between gap-2">
+            <span class="truncate font-mono text-[10px]" id="currentOriginDisplay"></span>
+            <button type="button" onclick="copyCurrentOrigin()" class="px-2 py-1 bg-white border border-slate-200 rounded-lg text-[10px] font-semibold text-navy-900 hover:bg-slate-100 shrink-0">
+              Alan Adını Kopyala
+            </button>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-100"></div>
+
+        <!-- 3. Yönetici Şifresi Güncelleme -->
+        <div>
+          <h3 class="text-xs font-bold text-navy-900 uppercase tracking-wider mb-2">3. Yönetici Şifresi (SHA-256)</h3>
           <input
+            id="adminNewPassword"
             type="password"
-            id="newAdminPasswordInput"
-            placeholder="Yeni şifre belirleyin (boş bırakılırsa değişmez)"
-            class="w-full bg-slate-100 focus:bg-white border border-slate-200 focus:border-navy-800 rounded-xl px-3.5 py-2 text-xs font-semibold text-navy-900 outline-none"
+            placeholder="Yeni şifre belirleyin (değiştirmek istemiyorsanız boş bırakın)"
+            class="w-full px-3 py-2 text-xs font-medium text-slate-800 border border-slate-200 rounded-xl focus:outline-none focus:border-navy-900"
           />
-          <button type="button" onclick="lockAdminSession()" class="text-[11px] font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl shrink-0 transition">
+        </div>
+      </div>
+
+      <!-- Modal Alt Butonlar -->
+      <div class="bg-slate-50 px-5 py-3.5 border-t border-slate-200 flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+          <button type="button" onclick="resetAdminDefaults()" class="text-xs font-semibold text-slate-500 hover:text-rose-600 transition">
+            Varsayılana Sıfırla
+          </button>
+          <button type="button" onclick="logoutAdmin()" class="text-xs font-semibold text-amber-700 hover:text-amber-800 transition">
             Kilitle ve Çık
           </button>
         </div>
-      </div>
-
-      <!-- Kaydet ve Uygula Butonları -->
-      <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-        <button type="button" onclick="switchToOsm()" class="text-xs font-semibold text-slate-500 hover:text-navy-900 hover:bg-slate-100 px-3 py-2 rounded-xl transition">
-          Ücretsiz Haritaya Geç
-        </button>
         <div class="flex items-center space-x-2">
-          <button type="button" onclick="closeAdminModal()" class="text-xs font-semibold text-slate-600 hover:bg-slate-100 px-3.5 py-2 rounded-xl transition">
+          <button type="button" onclick="closeAdminModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200/70 transition">
             İptal
           </button>
-          <button type="button" onclick="saveAdminSettings()" class="text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 px-4 py-2 rounded-xl shadow-sm transition">
+          <button type="button" onclick="saveAdminSettings()" class="px-4 py-2 rounded-xl text-xs font-bold bg-navy-900 hover:bg-navy-800 text-white transition">
             Kaydet ve Uygula
           </button>
         </div>
@@ -527,1136 +518,1165 @@
     </div>
   </div>
 
+  <!-- Bildirim Balonu (Toast) -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-navy-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg max-w-[90vw] text-center"></div>
+
   <script>
-    // Türkiye 81 İl Koordinat ve Güncel Motorin Fiyat Listesi
-    const CITIES_81 = [
-      { name: "Adana", lat: 37.0000, lon: 35.3213, price: 90.11 },
-      { name: "Adıyaman", lat: 37.7648, lon: 38.2786, price: 90.48 },
-      { name: "Afyonkarahisar", lat: 38.7507, lon: 30.5567, price: 90.53 },
-      { name: "Ağrı", lat: 39.7191, lon: 43.0503, price: 90.85 },
-      { name: "Aksaray", lat: 38.3687, lon: 34.0370, price: 90.18 },
-      { name: "Amasya", lat: 40.6499, lon: 35.8353, price: 89.86 },
-      { name: "Ankara", lat: 39.9334, lon: 32.8597, price: 89.38 },
-      { name: "Antalya", lat: 36.8969, lon: 30.7133, price: 90.63 },
-      { name: "Ardahan", lat: 41.1105, lon: 42.7022, price: 90.38 },
-      { name: "Artvin", lat: 41.1828, lon: 41.8183, price: 90.19 },
-      { name: "Aydın", lat: 37.8560, lon: 27.8416, price: 89.82 },
-      { name: "Balıkesir", lat: 39.6484, lon: 27.8826, price: 89.91 },
-      { name: "Bartın", lat: 41.6344, lon: 32.3375, price: 89.41 },
-      { name: "Batman", lat: 37.8812, lon: 41.1351, price: 90.86 },
-      { name: "Bayburt", lat: 40.2552, lon: 40.2249, price: 90.07 },
-      { name: "Bilecik", lat: 40.0567, lon: 30.0665, price: 89.03 },
-      { name: "Bingöl", lat: 38.8854, lon: 40.4966, price: 90.95 },
-      { name: "Bitlis", lat: 38.4006, lon: 42.1095, price: 91.01 },
-      { name: "Bolu", lat: 40.7392, lon: 31.6089, price: 89.15 },
-      { name: "Burdur", lat: 37.7203, lon: 30.2908, price: 90.43 },
-      { name: "Bursa", lat: 40.1885, lon: 29.0610, price: 89.17 },
-      { name: "Çanakkale", lat: 40.1553, lon: 26.4142, price: 89.95 },
-      { name: "Çankırı", lat: 40.6013, lon: 33.6134, price: 89.69 },
-      { name: "Çorum", lat: 40.5506, lon: 34.9556, price: 89.86 },
-      { name: "Denizli", lat: 37.7765, lon: 29.0864, price: 90.10 },
-      { name: "Diyarbakır", lat: 37.9144, lon: 40.2306, price: 90.86 },
-      { name: "Düzce", lat: 40.8438, lon: 31.1565, price: 89.00 },
-      { name: "Edirne", lat: 41.6818, lon: 26.5623, price: 89.43 },
-      { name: "Elazığ", lat: 38.6810, lon: 39.2264, price: 90.99 },
-      { name: "Erzincan", lat: 39.7500, lon: 39.5000, price: 90.31 },
-      { name: "Erzurum", lat: 39.9000, lon: 41.2700, price: 90.37 },
-      { name: "Eskişehir", lat: 39.7767, lon: 30.5206, price: 89.36 },
-      { name: "Gaziantep", lat: 37.0662, lon: 37.3833, price: 90.24 },
-      { name: "Giresun", lat: 40.9128, lon: 38.3895, price: 90.13 },
-      { name: "Gümüşhane", lat: 40.4386, lon: 39.5086, price: 90.07 },
-      { name: "Hakkari", lat: 37.5833, lon: 43.7333, price: 91.01 },
-      { name: "Hatay", lat: 36.4018, lon: 36.3498, price: 90.03 },
-      { name: "Iğdır", lat: 39.9167, lon: 44.0333, price: 90.84 },
-      { name: "Isparta", lat: 37.7648, lon: 30.5566, price: 90.49 },
-      { name: "İstanbul", lat: 41.0082, lon: 28.9784, price: 88.18 },
-      { name: "İzmir", lat: 38.4237, lon: 27.1428, price: 89.56 },
-      { name: "Kahramanmaraş", lat: 37.5858, lon: 36.9371, price: 90.27 },
-      { name: "Karabük", lat: 41.2061, lon: 32.6204, price: 89.42 },
-      { name: "Karaman", lat: 37.1759, lon: 33.2287, price: 90.18 },
-      { name: "Kars", lat: 40.6167, lon: 43.1000, price: 90.37 },
-      { name: "Kastamonu", lat: 41.3887, lon: 33.7827, price: 89.96 },
-      { name: "Kayseri", lat: 38.7312, lon: 35.4787, price: 90.29 },
-      { name: "Kırıkkale", lat: 39.8468, lon: 33.5153, price: 89.58 },
-      { name: "Kırklareli", lat: 41.7333, lon: 27.2167, price: 89.41 },
-      { name: "Kırşehir", lat: 39.1425, lon: 34.1709, price: 89.64 },
-      { name: "Kilis", lat: 36.7184, lon: 37.1212, price: 90.01 },
-      { name: "Kocaeli", lat: 40.8533, lon: 29.8815, price: 88.53 },
-      { name: "Konya", lat: 37.8667, lon: 32.4833, price: 90.44 },
-      { name: "Kütahya", lat: 39.4167, lon: 29.9833, price: 90.04 },
-      { name: "Malatya", lat: 38.3552, lon: 38.3095, price: 90.47 },
-      { name: "Manisa", lat: 38.6191, lon: 27.4289, price: 89.66 },
-      { name: "Mardin", lat: 37.3212, lon: 40.7245, price: 90.87 },
-      { name: "Mersin", lat: 36.8000, lon: 34.6333, price: 90.10 },
-      { name: "Muğla", lat: 37.2153, lon: 28.3636, price: 90.09 },
-      { name: "Muş", lat: 38.9462, lon: 41.7539, price: 90.99 },
-      { name: "Nevşehir", lat: 38.6939, lon: 34.6857, price: 90.20 },
-      { name: "Niğde", lat: 37.9667, lon: 34.6833, price: 90.11 },
-      { name: "Ordu", lat: 40.9839, lon: 37.8764, price: 89.86 },
-      { name: "Osmaniye", lat: 37.0742, lon: 36.2478, price: 90.02 },
-      { name: "Rize", lat: 41.0201, lon: 40.5234, price: 90.05 },
-      { name: "Sakarya", lat: 40.7569, lon: 30.3783, price: 88.83 },
-      { name: "Samsun", lat: 41.2928, lon: 36.3313, price: 89.85 },
-      { name: "Siirt", lat: 37.9333, lon: 41.9500, price: 90.90 },
-      { name: "Sinop", lat: 42.0231, lon: 35.1531, price: 89.91 },
-      { name: "Sivas", lat: 39.7477, lon: 37.0179, price: 90.27 },
-      { name: "Şanlıurfa", lat: 37.1591, lon: 38.7969, price: 90.45 },
-      { name: "Şırnak", lat: 37.5164, lon: 42.4611, price: 90.99 },
-      { name: "Tekirdağ", lat: 40.9833, lon: 27.5167, price: 89.01 },
-      { name: "Tokat", lat: 40.3167, lon: 36.5500, price: 89.91 },
-      { name: "Trabzon", lat: 41.0015, lon: 39.7178, price: 90.04 },
-      { name: "Tunceli", lat: 39.1079, lon: 39.5401, price: 90.95 },
-      { name: "Uşak", lat: 38.6823, lon: 29.4082, price: 90.07 },
-      { name: "Van", lat: 38.4891, lon: 43.4089, price: 90.91 },
-      { name: "Yalova", lat: 40.6500, lon: 29.2667, price: 88.81 },
-      { name: "Yozgat", lat: 39.8181, lon: 34.8147, price: 89.97 },
-      { name: "Zonguldak", lat: 41.4564, lon: 31.7987, price: 89.36 }
+    // -------------------------------------------------------------------------
+    // 1. VARSAYILAN AYARLAR & SHA-256 ŞİFRE YÖNETİMİ
+    // -------------------------------------------------------------------------
+    const STORAGE_KEY = 'nakliye_hesap_settings_v4';
+    const DEFAULT_PASS_HASH = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4'; // "1234" SHA-256
+
+    const DEFAULT_BAREMS = [
+      { maxKm: 600, multiplier: 2.00 },
+      { maxKm: 1000, multiplier: 1.75 },
+      { maxKm: 1500, multiplier: 1.60 },
+      { maxKm: null, multiplier: 1.50 }
     ];
 
-    // Önemli Lojistik Merkezleri, OSB'ler ve İlçeler (Anında Eşleşme İçin)
-    const LOGISTICS_HUBS = [
-      { label: "Ostim OSB, Ankara", city: "Ankara", lat: 39.9692, lon: 32.7441, tag: "Sanayi Bölgesi" },
-      { label: "İvedik OSB, Ankara", city: "Ankara", lat: 39.9922, lon: 32.7351, tag: "Sanayi Bölgesi" },
-      { label: "Sincan OSB, Ankara", city: "Ankara", lat: 39.9904, lon: 32.5536, tag: "Sanayi Bölgesi" },
-      { label: "Kazan / Kahramankazan, Ankara", city: "Ankara", lat: 40.2036, lon: 32.6836, tag: "Lojistik Merkezi" },
-      { label: "Gebze OSB, Kocaeli", city: "Kocaeli", lat: 40.8225, lon: 29.4314, tag: "Sanayi Bölgesi" },
-      { label: "Dilovası OSB, Kocaeli", city: "Kocaeli", lat: 40.7850, lon: 29.5419, tag: "Sanayi Bölgesi" },
-      { label: "İkitelli OSB, İstanbul", city: "İstanbul", lat: 41.0734, lon: 28.8012, tag: "Sanayi Bölgesi" },
-      { label: "Tuzla Deri OSB, İstanbul", city: "İstanbul", lat: 40.8658, lon: 29.3636, tag: "Sanayi Bölgesi" },
-      { label: "Hadımköy, İstanbul", city: "İstanbul", lat: 41.1558, lon: 28.6186, tag: "Lojistik Merkezi" },
-      { label: "Çerkezköy OSB, Tekirdağ", city: "Tekirdağ", lat: 41.2850, lon: 27.9989, tag: "Sanayi Bölgesi" },
-      { label: "Çorlu, Tekirdağ", city: "Tekirdağ", lat: 41.1592, lon: 27.8000, tag: "İlçe" },
-      { label: "Nilüfer OSB, Bursa", city: "Bursa", lat: 40.2336, lon: 28.9436, tag: "Sanayi Bölgesi" },
-      { label: "İnegöl, Bursa", city: "Bursa", lat: 40.0781, lon: 29.5133, tag: "İlçe" },
-      { label: "Kemalpaşa OSB, İzmir", city: "İzmir", lat: 38.4261, lon: 27.4172, tag: "Sanayi Bölgesi" },
-      { label: "Aliağa Liman & OSB, İzmir", city: "İzmir", lat: 38.7994, lon: 26.9722, tag: "Liman / OSB" },
-      { label: "Mersin Limanı, Mersin", city: "Mersin", lat: 36.7989, lon: 34.6369, tag: "Liman" },
-      { label: "İskenderun Limanı, Hatay", city: "Hatay", lat: 36.5872, lon: 36.1733, tag: "Liman" },
-      { label: "Samsun Limanı, Samsun", city: "Samsun", lat: 41.2969, lon: 36.3414, tag: "Liman" },
-      { label: "Gaziantep Başpınar OSB", city: "Gaziantep", lat: 37.1636, lon: 37.3922, tag: "Sanayi Bölgesi" },
-      { label: "Kayseri OSB, Kayseri", city: "Kayseri", lat: 38.7239, lon: 35.3811, tag: "Sanayi Bölgesi" },
-      { label: "Konya OSB, Konya", city: "Konya", lat: 37.9592, lon: 32.5875, tag: "Sanayi Bölgesi" }
-    ];
-
-    // Uygulama Durumu
-    let originPoint = { lat: 39.9334, lng: 32.8597, label: "Ankara", city: "Ankara" };
-    let destPoint = { lat: 41.2928, lng: 36.3313, label: "Samsun", city: "Samsun" };
-    let currentDistanceKm = 405;
-    let activePickTarget = 'origin';
-    let searchDebounceTimer = null;
-    let searchAbortController = null;
-    let currentSuggestions = { origin: [], dest: [] };
-    let highlightedIndex = { origin: -1, dest: -1 };
-
-    // Yönetici Ayarları (Varsayılan Değerler & SHA-256 Şifre Koruması)
-    // Varsayılan "1234" şifresinin SHA-256 özeti (kaynak kodda açık şifre tutulmaz)
-    const SETTINGS_STORAGE_KEY = 'nakliye_admin_settings_v2';
-    const DEFAULT_PASS_HASH = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4';
     const DEFAULT_SETTINGS = {
-      tier1: 2.00,      // 0 - 600 KM
-      tier2: 1.75,      // 600 - 1000 KM
-      tier3: 1.50,      // 1000+ KM
+      barems: JSON.parse(JSON.stringify(DEFAULT_BAREMS)),
       fuelRatio: 0.35,  // Yakıt %35
-      googleApiKey: 'AIzaSyCAM5L2MMbMT0Qn4bCvo-5Q_3BdS0KgSQA',
-      sheetApiUrl: '',
+      googleApiKey: '', // Tüm ziyaretçilerde otomatik Google Maps için anahtarınızı buraya yazabilirsiniz
+      sheetApiUrl: '',  // Google E-Tablo Web App URL
       adminPassHash: DEFAULT_PASS_HASH
     };
+
     let appSettings = loadSettings();
     let isAdminAuthenticated = false;
+    let draftBarems = [];
 
-    let mapEngine = 'leaflet';
-    let leafletMap = null;
-    let originMarker = null;
-    let destMarker = null;
-    let routeLine = null;
-
-    let googleMap = null;
-    let googleOriginMarker = null;
-    let googleDestMarker = null;
-    let googleRoutePolyline = null;
-    let googleAutocompleteSessionToken = null;
-    let googleAuthFailed = false;
+    function normalizeBarems(rawList) {
+      if (!Array.isArray(rawList) || rawList.length === 0) {
+        return JSON.parse(JSON.stringify(DEFAULT_BAREMS));
+      }
+      const finite = [];
+      let infiniteItem = null;
+      rawList.forEach(item => {
+        const mult = parseFloat(item.multiplier);
+        if (isNaN(mult) || mult <= 0) return;
+        if (item.maxKm === null || item.maxKm === '' || item.maxKm === undefined || isNaN(Number(item.maxKm))) {
+          infiniteItem = { maxKm: null, multiplier: mult };
+        } else {
+          const max = Math.max(1, Math.round(Number(item.maxKm)));
+          finite.push({ maxKm: max, multiplier: mult });
+        }
+      });
+      finite.sort((a, b) => a.maxKm - b.maxKm);
+      const uniqueFinite = [];
+      finite.forEach(item => {
+        if (uniqueFinite.length > 0 && uniqueFinite[uniqueFinite.length - 1].maxKm === item.maxKm) {
+          uniqueFinite[uniqueFinite.length - 1].multiplier = item.multiplier;
+        } else {
+          uniqueFinite.push(item);
+        }
+      });
+      if (!infiniteItem) {
+        const lastMult = uniqueFinite.length > 0 ? uniqueFinite[uniqueFinite.length - 1].multiplier : 1.50;
+        infiniteItem = { maxKm: null, multiplier: lastMult };
+      }
+      return [...uniqueFinite, infiniteItem];
+    }
 
     function loadSettings() {
       try {
-        localStorage.removeItem('nakliye_admin_settings_v1');
-        const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+        const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           const merged = { ...DEFAULT_SETTINGS, ...parsed };
-          // Eğer localStorage'da API anahtarı veya E-Tablo URL'si boşsa HTML kodundaki varsayılan değeri koru
-          if (!parsed.googleApiKey && DEFAULT_SETTINGS.googleApiKey) {
+          if (!merged.googleApiKey && DEFAULT_SETTINGS.googleApiKey) {
             merged.googleApiKey = DEFAULT_SETTINGS.googleApiKey;
           }
-          if (!parsed.sheetApiUrl && DEFAULT_SETTINGS.sheetApiUrl) {
-            merged.sheetApiUrl = DEFAULT_SETTINGS.sheetApiUrl;
+          // Eski v3 tier1/tier2/tier3 kaydından geçiş uyumluluğu
+          if (!parsed.barems && (parsed.tier1 || parsed.tier2 || parsed.tier3)) {
+            merged.barems = [
+              { maxKm: 600, multiplier: parsed.tier1 || 2.00 },
+              { maxKm: 1000, multiplier: parsed.tier2 || 1.75 },
+              { maxKm: null, multiplier: parsed.tier3 || 1.50 }
+            ];
           }
+          merged.barems = normalizeBarems(merged.barems);
           return merged;
         }
       } catch (e) {}
-      return { ...DEFAULT_SETTINGS };
-    }
-
-    function persistSettings() {
-      try {
-        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(appSettings));
-      } catch (e) {}
+      return {
+        ...DEFAULT_SETTINGS,
+        barems: JSON.parse(JSON.stringify(DEFAULT_BAREMS))
+      };
     }
 
     async function sha256Hex(message) {
-      const msgBuffer = new TextEncoder().encode(message);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      try {
+        const msgBuffer = new TextEncoder().encode(message);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      } catch (e) {
+        return message === '1234' ? DEFAULT_PASS_HASH : message;
+      }
     }
 
-    function checkAdminVisibility() {
+    // URL'de ?yonetici=1 parametresi varsa Yönetici butonunu göster
+    function checkAdminUrlVisibility() {
       const params = new URLSearchParams(window.location.search);
       if (params.get('yonetici') === '1') {
-        document.getElementById('adminTriggerBtn').classList.remove('hidden');
+        const btn = document.getElementById('adminTriggerBtn');
+        btn.classList.remove('hidden');
+        btn.classList.add('flex');
       }
     }
 
-    function openAdminModal() {
-      if (isAdminAuthenticated) {
-        renderAdminPanelValues();
-        return;
-      }
-      document.getElementById('adminPasswordPromptInput').value = '';
-      document.getElementById('adminLoginError').classList.add('hidden');
-      document.getElementById('adminLoginModal').classList.remove('hidden');
-      setTimeout(() => {
-        document.getElementById('adminPasswordPromptInput').focus();
-      }, 50);
-    }
-
-    function closeAdminLoginModal() {
-      document.getElementById('adminLoginModal').classList.add('hidden');
-    }
-
-    async function verifyAdminPassword(e) {
-      if (e) e.preventDefault();
-      const entered = document.getElementById('adminPasswordPromptInput').value;
-      const enteredHash = await sha256Hex(entered);
-      const expectedHash = appSettings.adminPassHash || DEFAULT_PASS_HASH;
-      if (enteredHash === expectedHash) {
-        isAdminAuthenticated = true;
-        closeAdminLoginModal();
-        renderAdminPanelValues();
-      } else {
-        document.getElementById('adminLoginError').classList.remove('hidden');
-        document.getElementById('adminPasswordPromptInput').select();
-      }
-    }
-
-    function lockAdminSession() {
-      isAdminAuthenticated = false;
-      closeAdminModal();
-      showToast('Yönetici oturumu kilitlendi');
-    }
-
-    function renderAdminPanelValues() {
-      document.getElementById('rateTier1Input').value = appSettings.tier1.toFixed(2);
-      document.getElementById('rateTier2Input').value = appSettings.tier2.toFixed(2);
-      document.getElementById('rateTier3Input').value = appSettings.tier3.toFixed(2);
-      document.getElementById('fuelRatioInput').value = appSettings.fuelRatio.toFixed(2);
-      document.getElementById('sheetApiUrlInput').value = appSettings.sheetApiUrl || '';
-      document.getElementById('googleApiKeyInput').value = appSettings.googleApiKey || '';
-      document.getElementById('newAdminPasswordInput').value = '';
-      updateFormulaPreview();
-      document.getElementById('adminModal').classList.remove('hidden');
-    }
-
-    function closeAdminModal() {
-      document.getElementById('adminModal').classList.add('hidden');
-    }
-
-    function updateFormulaPreview() {
-      const t1 = parseFloat(document.getElementById('rateTier1Input').value) || DEFAULT_SETTINGS.tier1;
-      const t2 = parseFloat(document.getElementById('rateTier2Input').value) || DEFAULT_SETTINGS.tier2;
-      const t3 = parseFloat(document.getElementById('rateTier3Input').value) || DEFAULT_SETTINGS.tier3;
-      const fr = parseFloat(document.getElementById('fuelRatioInput').value) || DEFAULT_SETTINGS.fuelRatio;
-      document.getElementById('formulaPreviewTag').textContent =
-        `${t1.toFixed(2)} | ${t2.toFixed(2)} | ${t3.toFixed(2)} | ${fr.toFixed(2)}`;
-    }
-
-    function resetDefaultRates() {
-      document.getElementById('rateTier1Input').value = DEFAULT_SETTINGS.tier1.toFixed(2);
-      document.getElementById('rateTier2Input').value = DEFAULT_SETTINGS.tier2.toFixed(2);
-      document.getElementById('rateTier3Input').value = DEFAULT_SETTINGS.tier3.toFixed(2);
-      document.getElementById('fuelRatioInput').value = DEFAULT_SETTINGS.fuelRatio.toFixed(2);
-      updateFormulaPreview();
-      showToast('Varsayılan katsayılar yüklendi');
-    }
-
-    async function saveAdminSettings() {
-      const t1 = parseFloat(document.getElementById('rateTier1Input').value);
-      const t2 = parseFloat(document.getElementById('rateTier2Input').value);
-      const t3 = parseFloat(document.getElementById('rateTier3Input').value);
-      const fr = parseFloat(document.getElementById('fuelRatioInput').value);
-      const sheetUrl = document.getElementById('sheetApiUrlInput').value.trim();
-      const apiKey = document.getElementById('googleApiKeyInput').value.trim();
-      const newPass = document.getElementById('newAdminPasswordInput').value.trim();
-
-      if (t1 > 0) appSettings.tier1 = t1;
-      if (t2 > 0) appSettings.tier2 = t2;
-      if (t3 > 0) appSettings.tier3 = t3;
-      if (fr > 0) appSettings.fuelRatio = fr;
-      appSettings.sheetApiUrl = sheetUrl;
-      if (newPass.length >= 4) {
-        appSettings.adminPassHash = await sha256Hex(newPass);
-      }
-
-      const keyChanged = apiKey !== (appSettings.googleApiKey || '');
-      appSettings.googleApiKey = apiKey;
-      persistSettings();
-      if (sheetUrl) {
-        syncFromGoogleSheet(sheetUrl);
-      }
-      calculatePrice();
-      closeAdminModal();
-
-      if (apiKey && (keyChanged || mapEngine !== 'google')) {
-        loadGoogleMapsScript(apiKey, false);
-      } else if (!apiKey && mapEngine === 'google') {
-        switchToOsm();
-      } else {
-        showToast('Yönetici ayarları güvenli şekilde kaydedildi');
-      }
-    }
-
-    function switchToOsm() {
-      appSettings.googleApiKey = '';
-      persistSettings();
-      mapEngine = 'leaflet';
-      document.getElementById('googleMapCanvas').classList.add('hidden');
-      document.getElementById('leafletMap').classList.remove('hidden');
-
-      const badge = document.getElementById('gmapsStatusBadge');
-      badge.textContent = 'Ücretsiz Harita Aktif';
-      badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
-
-      if (leafletMap) {
-        leafletMap.invalidateSize();
-        updateMarkers();
-        calculateRoute();
-      }
-      closeAdminModal();
-      showToast('Ücretsiz harita motoruna geçildi');
-    }
-
-    // Google Maps API yetkilendirme/kısıtlama hatası yakalayıcı
-    window.gm_authFailure = function() {
-      googleAuthFailed = true;
-      appSettings.googleApiKey = '';
-      persistSettings();
-      mapEngine = 'leaflet';
-      document.getElementById('googleMapCanvas').classList.add('hidden');
-      document.getElementById('leafletMap').classList.remove('hidden');
-
-      const badge = document.getElementById('gmapsStatusBadge');
-      badge.textContent = 'Ücretsiz Harita Aktif';
-      badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
-
-      if (leafletMap) {
-        leafletMap.invalidateSize();
-        updateMarkers();
-        calculateRoute();
-      }
-      showToast('Google Maps API kısıtlaması algılandı — ücretsiz haritaya geçildi');
-    };
-
-    function loadGoogleMapsScript(key, isSilentAutoLoad = false) {
-      if (!key) return;
-      googleAuthFailed = false;
-
-      if (window.google && window.google.maps) {
-        initGoogleMap(isSilentAutoLoad);
-        return;
-      }
-
-      const oldScript = document.getElementById('gmapsDynamicScript');
-      if (oldScript) oldScript.remove();
-
-      const s = document.createElement('script');
-      s.id = 'gmapsDynamicScript';
-      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=places,geometry&language=tr&region=TR`;
-      s.async = true;
-      s.defer = true;
-      s.onload = () => {
-        setTimeout(() => {
-          if (!googleAuthFailed && window.google && window.google.maps) {
-            initGoogleMap(isSilentAutoLoad);
-          }
-        }, 150);
-      };
-      s.onerror = () => {
-        if (!isSilentAutoLoad) {
-          showToast('Google Maps yüklenemedi, anahtarı kontrol edin');
+    // Google E-Tablo Web App URL tanımlıysa merkezi katsayı ve mazot fiyatını çek
+    async function syncFromCentralSheet() {
+      if (!appSettings.sheetApiUrl) return;
+      try {
+        const res = await fetch(appSettings.sheetApiUrl);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.dieselPrice && !isNaN(parseFloat(data.dieselPrice))) {
+          document.getElementById('dieselPriceInput').value = parseFloat(data.dieselPrice).toFixed(2);
         }
-      };
-      document.head.appendChild(s);
+        if (data.fuelRatio && !isNaN(parseFloat(data.fuelRatio))) {
+          appSettings.fuelRatio = parseFloat(data.fuelRatio);
+        }
+        if (Array.isArray(data.barems) && data.barems.length > 0) {
+          appSettings.barems = normalizeBarems(data.barems);
+        }
+        calculatePrice();
+      } catch (e) {}
     }
 
-    function initGoogleMap(isSilentAutoLoad) {
-      if (googleAuthFailed) return;
-      mapEngine = 'google';
-      document.getElementById('leafletMap').classList.add('hidden');
-      document.getElementById('googleMapCanvas').classList.remove('hidden');
+    // -------------------------------------------------------------------------
+    // 2. TÜRKİYE 81 İL & LOJİSTİK / OSB / FİRMA REHBERİ
+    // -------------------------------------------------------------------------
+    const CITIES_81 = [
+      { name: 'Adana', lat: 37.0000, lng: 35.3213 },
+      { name: 'Adıyaman', lat: 37.7648, lng: 38.2786 },
+      { name: 'Afyonkarahisar', lat: 38.7507, lng: 30.5567 },
+      { name: 'Ağrı', lat: 39.7191, lng: 43.0503 },
+      { name: 'Aksaray', lat: 38.3687, lng: 34.0370 },
+      { name: 'Amasya', lat: 40.6499, lng: 35.8353 },
+      { name: 'Ankara', lat: 39.9334, lng: 32.8597 },
+      { name: 'Antalya', lat: 36.8969, lng: 30.7133 },
+      { name: 'Ardahan', lat: 41.1105, lng: 42.7022 },
+      { name: 'Artvin', lat: 41.1828, lng: 41.8183 },
+      { name: 'Aydın', lat: 37.8560, lng: 27.8416 },
+      { name: 'Balıkesir', lat: 39.6484, lng: 27.8826 },
+      { name: 'Bartın', lat: 41.6344, lng: 32.3375 },
+      { name: 'Batman', lat: 37.8812, lng: 41.1351 },
+      { name: 'Bayburt', lat: 40.2552, lng: 40.2249 },
+      { name: 'Bilecik', lat: 40.1451, lng: 29.9799 },
+      { name: 'Bingöl', lat: 38.8855, lng: 40.4966 },
+      { name: 'Bitlis', lat: 38.4006, lng: 42.1095 },
+      { name: 'Bolu', lat: 40.7392, lng: 31.6089 },
+      { name: 'Burdur', lat: 37.7203, lng: 30.2908 },
+      { name: 'Bursa', lat: 40.1885, lng: 29.0610 },
+      { name: 'Çanakkale', lat: 40.1553, lng: 26.4142 },
+      { name: 'Çankırı', lat: 40.6013, lng: 33.6134 },
+      { name: 'Çorum', lat: 40.5506, lng: 34.9556 },
+      { name: 'Denizli', lat: 37.7765, lng: 29.0864 },
+      { name: 'Diyarbakır', lat: 37.9144, lng: 40.2306 },
+      { name: 'Düzce', lat: 40.8438, lng: 31.1565 },
+      { name: 'Edirne', lat: 41.6818, lng: 26.5623 },
+      { name: 'Elazığ', lat: 38.6810, lng: 39.2264 },
+      { name: 'Erzincan', lat: 39.7500, lng: 39.5000 },
+      { name: 'Erzurum', lat: 39.9000, lng: 41.2700 },
+      { name: 'Eskişehir', lat: 39.7767, lng: 30.5206 },
+      { name: 'Gaziantep', lat: 37.0662, lng: 37.3833 },
+      { name: 'Giresun', lat: 40.9128, lng: 38.3895 },
+      { name: 'Gümüşhane', lat: 40.4386, lng: 39.5086 },
+      { name: 'Hakkari', lat: 37.5833, lng: 43.7333 },
+      { name: 'Hatay', lat: 36.4018, lng: 36.3498 },
+      { name: 'Iğdır', lat: 39.9167, lng: 44.0333 },
+      { name: 'Isparta', lat: 37.7648, lng: 30.5566 },
+      { name: 'İstanbul', lat: 41.0082, lng: 28.9784 },
+      { name: 'İzmir', lat: 38.4237, lng: 27.1428 },
+      { name: 'Kahramanmaraş', lat: 37.5858, lng: 36.9371 },
+      { name: 'Karabük', lat: 41.2061, lng: 32.6204 },
+      { name: 'Karaman', lat: 37.1759, lng: 33.2287 },
+      { name: 'Kars', lat: 40.6167, lng: 43.1000 },
+      { name: 'Kastamonu', lat: 41.3887, lng: 33.7827 },
+      { name: 'Kayseri', lat: 38.7312, lng: 35.4787 },
+      { name: 'Kırıkkale', lat: 39.8468, lng: 33.5153 },
+      { name: 'Kırklareli', lat: 41.7333, lng: 27.2167 },
+      { name: 'Kırşehir', lat: 39.1425, lng: 34.1709 },
+      { name: 'Kilis', lat: 36.7184, lng: 37.1212 },
+      { name: 'Kocaeli', lat: 40.8533, lng: 29.8815 },
+      { name: 'Konya', lat: 37.8667, lng: 32.4833 },
+      { name: 'Kütahya', lat: 39.4167, lng: 29.9833 },
+      { name: 'Malatya', lat: 38.3552, lng: 38.3095 },
+      { name: 'Manisa', lat: 38.6191, lng: 27.4289 },
+      { name: 'Mardin', lat: 37.3212, lng: 40.7245 },
+      { name: 'Mersin', lat: 36.8121, lng: 34.6415 },
+      { name: 'Muğla', lat: 37.2153, lng: 28.3636 },
+      { name: 'Muş', lat: 38.9462, lng: 41.7539 },
+      { name: 'Nevşehir', lat: 38.6939, lng: 34.6857 },
+      { name: 'Niğde', lat: 37.9667, lng: 34.6833 },
+      { name: 'Ordu', lat: 40.9839, lng: 37.8764 },
+      { name: 'Osmaniye', lat: 37.0742, lng: 36.2478 },
+      { name: 'Rize', lat: 41.0201, lng: 40.5234 },
+      { name: 'Sakarya', lat: 40.7569, lng: 30.3783 },
+      { name: 'Samsun', lat: 41.2867, lng: 36.3300 },
+      { name: 'Siirt', lat: 37.9333, lng: 41.9500 },
+      { name: 'Sinop', lat: 42.0231, lng: 35.1531 },
+      { name: 'Sivas', lat: 39.7477, lng: 37.0179 },
+      { name: 'Şanlıurfa', lat: 37.1591, lng: 38.7969 },
+      { name: 'Şırnak', lat: 37.4187, lng: 42.4918 },
+      { name: 'Tekirdağ', lat: 40.9833, lng: 27.5167 },
+      { name: 'Tokat', lat: 40.3167, lng: 36.5500 },
+      { name: 'Trabzon', lat: 41.0015, lng: 39.7178 },
+      { name: 'Tunceli', lat: 39.1079, lng: 39.5401 },
+      { name: 'Uşak', lat: 38.6823, lng: 29.4082 },
+      { name: 'Van', lat: 38.4891, lng: 43.4089 },
+      { name: 'Yalova', lat: 40.6500, lng: 29.2667 },
+      { name: 'Yozgat', lat: 39.8181, lng: 34.8147 },
+      { name: 'Zonguldak', lat: 41.4564, lng: 31.7987 }
+    ];
 
-      const badge = document.getElementById('gmapsStatusBadge');
-      badge.textContent = 'Google Maps & Firma Arama Aktif';
-      badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+    const LOGISTICS_HUBS = [
+      { name: 'İstanbul (Tuzla / Orhanlı Lojistik)', lat: 40.8856, lng: 29.3653 },
+      { name: 'İstanbul (Hadımköy / Arnavutköy OSB)', lat: 41.1585, lng: 28.6225 },
+      { name: 'İstanbul (İkitelli OSB)', lat: 41.0734, lng: 28.8031 },
+      { name: 'Kocaeli (Gebze / Dilovası OSB)', lat: 40.7931, lng: 29.5364 },
+      { name: 'Ankara (Kazan Lojistik Üssü)', lat: 40.1553, lng: 32.6789 },
+      { name: 'Ankara (OSTİM / İvedik OSB)', lat: 39.9822, lng: 32.7486 },
+      { name: 'İzmir (Kemalpaşa OSB)', lat: 38.4352, lng: 27.4189 },
+      { name: 'İzmir (Aliağa Liman & Sanayi)', lat: 38.7994, lng: 26.9725 },
+      { name: 'Bursa (Nilüfer / NOSAB OSB)', lat: 40.2336, lng: 28.9431 },
+      { name: 'Mersin (Mersin Limanı & Serbest Bölge)', lat: 36.8012, lng: 34.6481 },
+      { name: 'Gaziantep (Başpınar OSB)', lat: 37.1525, lng: 37.3194 },
+      { name: 'Konya (Konya Organize Sanayi)', lat: 37.9711, lng: 32.5892 },
+      { name: 'Kayseri (Kayseri OSB)', lat: 38.7161, lng: 35.3783 },
+      { name: 'Tekirdağ (Çerkezköy / Çorlu OSB)', lat: 41.2847, lng: 27.9986 }
+    ];
 
-      googleMap = new google.maps.Map(document.getElementById('googleMapCanvas'), {
-        center: { lat: 39.6, lng: 35.0 },
-        zoom: 6,
-        mapTypeControl: false,
-        streetViewControl: false
-      });
+    // -------------------------------------------------------------------------
+    // 3. HARİTA VE ROTA DURUMU (GOOGLE MAPS + LEAFLET OTOMATİK YEDEK)
+    // -------------------------------------------------------------------------
+    let mapEngine = 'leaflet'; // 'google' veya 'leaflet'
+    let leafletMap = null;
+    let googleMap = null;
+    let startMarker = null;
+    let endMarker = null;
+    let routeLayers = [];
+    let availableRoutes = [];
+    let selectedRouteIndex = 0;
+    let googleStartAutocomplete = null;
+    let googleEndAutocomplete = null;
+    let mapPickTarget = 'start';
+    let currentDistanceKm = 0;
 
-      if (google.maps.places && google.maps.places.AutocompleteSessionToken) {
-        googleAutocompleteSessionToken = new google.maps.places.AutocompleteSessionToken();
-      }
+    let startPoint = { name: 'Ankara', lat: 39.9334, lng: 32.8597 };
+    let endPoint = { name: 'Samsun', lat: 41.2867, lng: 36.3300 };
 
-      googleOriginMarker = new google.maps.Marker({
-        position: { lat: originPoint.lat, lng: originPoint.lng },
-        map: googleMap,
-        draggable: true,
-        label: { text: 'A', color: '#fff', fontWeight: 'bold' }
-      });
-
-      googleDestMarker = new google.maps.Marker({
-        position: { lat: destPoint.lat, lng: destPoint.lng },
-        map: googleMap,
-        draggable: true,
-        label: { text: 'B', color: '#fff', fontWeight: 'bold' }
-      });
-
-      googleMap.addListener('click', (e) => {
-        setPointByCoords(activePickTarget, e.latLng.lat(), e.latLng.lng());
-        setPickTarget(activePickTarget === 'origin' ? 'dest' : 'origin');
-      });
-
-      googleOriginMarker.addListener('dragend', (e) => {
-        setPointByCoords('origin', e.latLng.lat(), e.latLng.lng());
-      });
-
-      googleDestMarker.addListener('dragend', (e) => {
-        setPointByCoords('dest', e.latLng.lat(), e.latLng.lng());
-      });
-
-      calculateRoute();
-      if (!isSilentAutoLoad) {
-        showToast('Ayarlar kaydedildi ve Google Maps aktif edildi');
-      }
-    }
-
-    // Türkçe Karakter Duyarsız Arama Yardımcıları
-    function normalizeTr(str) {
-      return (str || '')
+    function normalizeTr(text) {
+      return text
         .toLocaleLowerCase('tr-TR')
         .replace(/ı/g, 'i')
         .replace(/ğ/g, 'g')
         .replace(/ü/g, 'u')
         .replace(/ş/g, 's')
         .replace(/ö/g, 'o')
-        .replace(/ç/g, 'c')
-        .trim();
+        .replace(/ç/g, 'c');
     }
 
-    function findNearestCity(lat, lng) {
-      let best = CITIES_81[6]; // Ankara
-      let minDist = Infinity;
-      for (const c of CITIES_81) {
-        const d = Math.hypot(c.lat - lat, c.lon - lng);
-        if (d < minDist) {
-          minDist = d;
-          best = c;
-        }
+    // Google Maps kimlik doğrulama / alan adı / legacy API hatası yakalayıcı
+    window.gm_authFailure = function () {
+      showToast('Google Maps API kısıtlaması algılandı. Ücretsiz harita motoruna geçildi.');
+      fallbackToLeaflet();
+    };
+
+    window.addEventListener('error', function (e) {
+      if (e && e.message && (
+        e.message.includes('ApiTargetBlockedMapError') ||
+        e.message.includes('RefererNotAllowedMapError') ||
+        e.message.includes('InvalidKeyMapError')
+      )) {
+        fallbackToLeaflet();
       }
-      return best;
-    }
+    });
 
-    function createPinIcon(letter, bgColor) {
-      return L.divIcon({
-        className: 'custom-pin',
-        iconSize: [32, 40],
-        iconAnchor: [16, 40],
-        html: `
-          <div style="display:flex;flex-direction:column;align-items:center;">
-            <div style="width:28px;height:28px;border-radius:9999px;background:${bgColor};color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,0.3);">${letter}</div>
-            <div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid ${bgColor};margin-top:-1px;"></div>
-          </div>
-        `
-      });
-    }
-
-    function initLeafletMap() {
-      leafletMap = L.map('leafletMap', {
-        zoomControl: false
-      }).setView([39.6, 35.0], 6);
-
-      L.control.zoom({ position: 'bottomright' }).addTo(leafletMap);
-
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap katkıda bulunanlar',
-        maxZoom: 19
-      }).addTo(leafletMap);
-
-      originMarker = L.marker([originPoint.lat, originPoint.lng], {
-        draggable: true,
-        icon: createPinIcon('A', '#059669')
-      }).addTo(leafletMap);
-
-      destMarker = L.marker([destPoint.lat, destPoint.lng], {
-        draggable: true,
-        icon: createPinIcon('B', '#0B2545')
-      }).addTo(leafletMap);
-
-      leafletMap.on('click', (e) => {
-        setPointByCoords(activePickTarget, e.latlng.lat, e.latlng.lng);
-        setPickTarget(activePickTarget === 'origin' ? 'dest' : 'origin');
-      });
-
-      originMarker.on('dragend', (e) => {
-        const pos = e.target.getLatLng();
-        setPointByCoords('origin', pos.lat, pos.lng);
-      });
-
-      destMarker.on('dragend', (e) => {
-        const pos = e.target.getLatLng();
-        setPointByCoords('dest', pos.lat, pos.lng);
-      });
-
+    function fallbackToLeaflet() {
+      if (mapEngine === 'leaflet' && leafletMap) return;
+      mapEngine = 'leaflet';
+      const oldScript = document.getElementById('googleMapsScript');
+      if (oldScript) oldScript.remove();
+      document.getElementById('map').innerHTML = '';
+      initLeafletMap();
+      updateMarkers();
       calculateRoute();
     }
 
+    function initApp() {
+      checkAdminUrlVisibility();
+      syncFromCentralSheet();
+
+      document.getElementById('startInput').value = startPoint.name;
+      document.getElementById('endInput').value = endPoint.name;
+
+      if (appSettings.googleApiKey && appSettings.googleApiKey.trim().length > 15) {
+        loadGoogleMapsScript(appSettings.googleApiKey.trim());
+      } else {
+        initLeafletMap();
+        updateMarkers();
+        calculateRoute();
+      }
+    }
+
+    function loadGoogleMapsScript(apiKey) {
+      const existing = document.getElementById('googleMapsScript');
+      if (existing) existing.remove();
+
+      window.onGoogleMapsReady = function () {
+        try {
+          mapEngine = 'google';
+          document.getElementById('map').innerHTML = '';
+          initGoogleMap();
+          updateMarkers();
+          calculateRoute();
+        } catch (err) {
+          fallbackToLeaflet();
+        }
+      };
+
+      const script = document.createElement('script');
+      script.id = 'googleMapsScript';
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&language=tr&region=TR&callback=onGoogleMapsReady`;
+      script.async = true;
+      script.defer = true;
+      script.onerror = function () {
+        fallbackToLeaflet();
+      };
+      document.head.appendChild(script);
+    }
+
+    // Leaflet Harita Başlatma
+    function initLeafletMap() {
+      mapEngine = 'leaflet';
+      leafletMap = L.map('map', {
+        zoomControl: true,
+        attributionControl: true
+      }).setView([39.1, 35.2], 6);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(leafletMap);
+
+      leafletMap.on('click', async function (e) {
+        const { lat, lng } = e.latlng;
+        await setPointByCoords(mapPickTarget, lat, lng);
+        if (mapPickTarget === 'start') setPickTarget('end');
+      });
+    }
+
+    // Google Maps Başlatma (Places API New)
+    async function initGoogleMap() {
+      googleMap = new google.maps.Map(document.getElementById('map'), {
+        center: { lat: 39.1, lng: 35.2 },
+        zoom: 6,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false
+      });
+
+      googleMap.addListener('click', async function (e) {
+        const lat = e.latLng.lat();
+        const lng = e.latLng.lng();
+        await setPointByCoords(mapPickTarget, lat, lng);
+        if (mapPickTarget === 'start') setPickTarget('end');
+      });
+
+      try {
+        await google.maps.importLibrary('places');
+      } catch (err) {}
+    }
+
     function setPickTarget(target) {
-      activePickTarget = target;
-      const badge = document.getElementById('clickHintBadge');
-      if (target === 'origin') {
+      mapPickTarget = target;
+      const badge = document.getElementById('mapPickBadge');
+      if (target === 'start') {
         badge.textContent = 'Harita: Başlangıç Seç';
-        badge.className = 'text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full';
+        badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition';
       } else {
         badge.textContent = 'Harita: Bitiş Seç';
-        badge.className = 'text-[10px] font-semibold text-navy-900 bg-sky-50 border border-sky-200/80 px-2 py-0.5 rounded-full';
+        badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-navy-50 text-navy-900 border border-navy-200 hover:bg-navy-100 transition';
       }
+    }
+
+    function toggleMapPickMode() {
+      setPickTarget(mapPickTarget === 'start' ? 'end' : 'start');
     }
 
     function activatePinPick(target) {
       setPickTarget(target);
-      showToast(target === 'origin' ? 'Haritadan başlangıç noktasını işaretleyin' : 'Haritadan bitiş noktasını işaretleyin');
+      showToast(target === 'start'
+        ? 'Haritada Başlangıç noktasına tıklayın'
+        : 'Haritada Bitiş noktasına tıklayın');
     }
 
-    function setPointByCoords(target, lat, lng) {
-      const nearest = findNearestCity(lat, lng);
-      const label = `${nearest.name} (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
-      selectLocation(target, lat, lng, label, nearest.name, target === 'origin' ? nearest.price : null);
+    async function setPointByCoords(target, lat, lng) {
+      let label = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=tr`);
+        if (res.ok) {
+          const data = await res.json();
+          const addr = data.address || {};
+          const city = addr.province || addr.city || addr.state || '';
+          const district = addr.town || addr.district || addr.county || addr.suburb || '';
+          const placeName = data.name && data.name !== district && data.name !== city ? data.name : '';
+          if (placeName && city) label = `${placeName} (${city})`;
+          else if (district && city && district !== city) label = `${district}, ${city}`;
+          else if (city) label = city;
+        }
+      } catch (e) {}
+
+      if (target === 'start') {
+        startPoint = { name: label, lat, lng };
+        document.getElementById('startInput').value = label;
+      } else {
+        endPoint = { name: label, lat, lng };
+        document.getElementById('endInput').value = label;
+      }
+      updateMarkers();
+      calculateRoute();
     }
 
     function updateMarkers() {
-      if (mapEngine === 'google' && googleOriginMarker && googleDestMarker) {
-        googleOriginMarker.setPosition({ lat: originPoint.lat, lng: originPoint.lng });
-        googleDestMarker.setPosition({ lat: destPoint.lat, lng: destPoint.lng });
-      } else if (originMarker && destMarker) {
-        originMarker.setLatLng([originPoint.lat, originPoint.lng]);
-        destMarker.setLatLng([destPoint.lat, destPoint.lng]);
-      }
-    }
+      if (mapEngine === 'google' && googleMap) {
+        if (startMarker) startMarker.setMap(null);
+        if (endMarker) endMarker.setMap(null);
 
-    async function syncFromGoogleSheet(url) {
-      if (!url) return;
-      try {
-        const res = await fetch(url);
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data.tier1) appSettings.tier1 = parseFloat(data.tier1);
-        if (data.tier2) appSettings.tier2 = parseFloat(data.tier2);
-        if (data.tier3) appSettings.tier3 = parseFloat(data.tier3);
-        if (data.fuelRatio) appSettings.fuelRatio = parseFloat(data.fuelRatio);
-        if (data.dieselPrice) {
-          document.getElementById('dieselPriceInput').value = parseFloat(data.dieselPrice).toFixed(2);
-        }
-        persistSettings();
-        calculatePrice();
-      } catch (e) {}
-    }
-
-    function selectLocation(target, lat, lng, label, city, dieselPrice) {
-      if (target === 'origin') {
-        originPoint = { lat, lng, label, city };
-        document.getElementById('originInput').value = label;
-        if (dieselPrice) {
-          document.getElementById('dieselPriceInput').value = Number(dieselPrice).toFixed(2);
-        }
-      } else {
-        destPoint = { lat, lng, label, city };
-        document.getElementById('destInput').value = label;
-      }
-      hideSuggestions(target);
-      toggleClearButtons();
-      updateMarkers();
-      calculateRoute();
-    }
-
-    function swapLocations() {
-      const temp = { ...originPoint };
-      originPoint = { ...destPoint };
-      destPoint = temp;
-
-      document.getElementById('originInput').value = originPoint.label;
-      document.getElementById('destInput').value = destPoint.label;
-
-      const cityObj = CITIES_81.find(c => c.name === originPoint.city);
-      if (cityObj) {
-        document.getElementById('dieselPriceInput').value = cityObj.price.toFixed(2);
-      }
-
-      toggleClearButtons();
-      updateMarkers();
-      calculateRoute();
-    }
-
-    // Arama & Otomatik Tamamlama Fonksiyonları
-    function toggleClearButtons() {
-      const origVal = document.getElementById('originInput').value.trim();
-      const destVal = document.getElementById('destInput').value.trim();
-      document.getElementById('clearOriginBtn').classList.toggle('hidden', !origVal);
-      document.getElementById('clearDestBtn').classList.toggle('hidden', !destVal);
-    }
-
-    function clearSearchInput(target) {
-      const input = document.getElementById(target === 'origin' ? 'originInput' : 'destInput');
-      input.value = '';
-      toggleClearButtons();
-      input.focus();
-      handleSearchInput(target, '');
-    }
-
-    function handleInputFocus(target) {
-      const input = document.getElementById(target === 'origin' ? 'originInput' : 'destInput');
-      input.select();
-      toggleClearButtons();
-      handleSearchInput(target, input.value);
-    }
-
-    function hideSuggestions(target) {
-      const box = document.getElementById(target === 'origin' ? 'originSuggestions' : 'destSuggestions');
-      if (box) box.classList.add('hidden');
-      highlightedIndex[target] = -1;
-    }
-
-    function handleSearchKeydown(e, target) {
-      const items = currentSuggestions[target] || [];
-      const box = document.getElementById(target === 'origin' ? 'originSuggestions' : 'destSuggestions');
-      if (box.classList.contains('hidden') || items.length === 0) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          const val = e.target.value;
-          handleSearchInput(target, val);
-        }
-        return;
-      }
-
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        highlightedIndex[target] = (highlightedIndex[target] + 1) % items.length;
-        highlightSuggestionItem(target);
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        highlightedIndex[target] = (highlightedIndex[target] - 1 + items.length) % items.length;
-        highlightSuggestionItem(target);
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        const idx = highlightedIndex[target] >= 0 ? highlightedIndex[target] : 0;
-        if (items[idx]) {
-          handleSuggestionPick(target, items[idx]);
-        }
-      } else if (e.key === 'Escape') {
-        hideSuggestions(target);
-      }
-    }
-
-    function highlightSuggestionItem(target) {
-      const box = document.getElementById(target === 'origin' ? 'originSuggestions' : 'destSuggestions');
-      const rows = box.querySelectorAll('[data-idx]');
-      rows.forEach((row, i) => {
-        if (i === highlightedIndex[target]) {
-          row.classList.add('bg-navy-50');
-        } else {
-          row.classList.remove('bg-navy-50');
-        }
-      });
-    }
-
-    async function handleSuggestionPick(target, item) {
-      if (item.placePrediction && window.google && google.maps && google.maps.places) {
-        try {
-          const place = item.placePrediction.toPlace();
-          await place.fetchFields({ fields: ['location', 'displayName', 'formattedAddress'] });
-          if (place.location) {
-            const lat = place.location.lat();
-            const lng = place.location.lng();
-            const nearest = findNearestCity(lat, lng);
-            googleAutocompleteSessionToken = new google.maps.places.AutocompleteSessionToken();
-            selectLocation(target, lat, lng, item.label, nearest.name, nearest.price);
-            return;
-          }
-        } catch (err) {
-          showToast('Google konum detayı alınamadı');
-          return;
-        }
-      }
-      selectLocation(target, item.lat, item.lng, item.label, item.city, item.price);
-    }
-
-    function getLocalMatches(query) {
-      const q = normalizeTr(query);
-      const matches = [];
-
-      if (!q) {
-        const popular = ["Ankara", "İstanbul", "İzmir", "Bursa", "Samsun", "Kocaeli", "Mersin", "Gaziantep", "Konya", "Adana"];
-        popular.forEach(name => {
-          const c = CITIES_81.find(x => x.name === name);
-          if (c) {
-            matches.push({
-              label: c.name,
-              sub: `İl Merkezi · Mazot: ${c.price.toFixed(2)} ₺/lt`,
-              lat: c.lat,
-              lng: c.lon,
-              city: c.name,
-              price: c.price,
-              badge: 'İl'
-            });
+        startMarker = new google.maps.Marker({
+          position: { lat: startPoint.lat, lng: startPoint.lng },
+          map: googleMap,
+          draggable: true,
+          label: { text: 'A', color: '#ffffff', fontWeight: 'bold' },
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 13,
+            fillColor: '#059669',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 2.5
           }
         });
-        return matches;
-      }
+        startMarker.addListener('dragend', async (e) => {
+          await setPointByCoords('start', e.latLng.lat(), e.latLng.lng());
+        });
 
-      CITIES_81.forEach(c => {
-        if (normalizeTr(c.name).includes(q)) {
-          matches.push({
-            label: c.name,
-            sub: `İl Merkezi · Mazot: ${c.price.toFixed(2)} ₺/lt`,
-            lat: c.lat,
-            lng: c.lon,
-            city: c.name,
-            price: c.price,
-            badge: 'İl'
-          });
-        }
-      });
+        endMarker = new google.maps.Marker({
+          position: { lat: endPoint.lat, lng: endPoint.lng },
+          map: googleMap,
+          draggable: true,
+          label: { text: 'B', color: '#ffffff', fontWeight: 'bold' },
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 13,
+            fillColor: '#0b192c',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 2.5
+          }
+        });
+        endMarker.addListener('dragend', async (e) => {
+          await setPointByCoords('end', e.latLng.lat(), e.latLng.lng());
+        });
+      } else if (leafletMap) {
+        if (startMarker) leafletMap.removeLayer(startMarker);
+        if (endMarker) leafletMap.removeLayer(endMarker);
 
-      LOGISTICS_HUBS.forEach(h => {
-        if (normalizeTr(h.label).includes(q) || normalizeTr(h.city).includes(q)) {
-          const c = CITIES_81.find(x => x.name === h.city) || { price: 89.38 };
-          matches.push({
-            label: h.label,
-            sub: `${h.tag} · ${h.city}`,
-            lat: h.lat,
-            lng: h.lon,
-            city: h.city,
-            price: c.price,
-            badge: h.tag
-          });
-        }
-      });
+        const startIcon = L.divIcon({
+          className: '',
+          html: '<div class="custom-pin pin-start"><span>A</span></div>',
+          iconSize: [34, 34],
+          iconAnchor: [17, 34]
+        });
 
-      return matches.slice(0, 7);
-    }
+        const endIcon = L.divIcon({
+          className: '',
+          html: '<div class="custom-pin pin-end"><span>B</span></div>',
+          iconSize: [34, 34],
+          iconAnchor: [17, 34]
+        });
 
-    function renderSuggestions(target, query, remoteItems, isLoading) {
-      const box = document.getElementById(target === 'origin' ? 'originSuggestions' : 'destSuggestions');
-      const localItems = getLocalMatches(query);
+        startMarker = L.marker([startPoint.lat, startPoint.lng], { icon: startIcon, draggable: true }).addTo(leafletMap);
+        startMarker.on('dragend', async function (e) {
+          const pos = e.target.getLatLng();
+          await setPointByCoords('start', pos.lat, pos.lng);
+        });
 
-      const combined = [...remoteItems];
-      localItems.forEach(loc => {
-        if (!combined.some(x => normalizeTr(x.label) === normalizeTr(loc.label))) {
-          combined.push(loc);
-        }
-      });
-
-      currentSuggestions[target] = combined.slice(0, 8);
-      highlightedIndex[target] = -1;
-
-      if (currentSuggestions[target].length === 0 && !isLoading) {
-        box.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-500">Sonuç bulunamadı. Haritaya tıklayarak seçebilirsiniz.</div>`;
-        box.classList.remove('hidden');
-        return;
-      }
-
-      let html = '';
-      currentSuggestions[target].forEach((item, idx) => {
-        html += `
-          <button type="button" data-idx="${idx}" onclick="pickSuggestionByIndex('${target}', ${idx})" class="w-full text-left px-3.5 py-2.5 hover:bg-navy-50 transition flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-xs font-bold text-navy-900 truncate">${item.label}</div>
-              <div class="text-[11px] text-slate-500 truncate mt-0.5">${item.sub || ''}</div>
-            </div>
-            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 shrink-0">${item.badge || 'Konum'}</span>
-          </button>
-        `;
-      });
-
-      if (isLoading) {
-        html += `<div class="px-3.5 py-2 text-[11px] text-sky-700 bg-sky-50/70 font-medium">Firma ve adresler aranıyor...</div>`;
-      }
-
-      box.innerHTML = html;
-      box.classList.remove('hidden');
-    }
-
-    function pickSuggestionByIndex(target, idx) {
-      const item = (currentSuggestions[target] || [])[idx];
-      if (item) {
-        handleSuggestionPick(target, item);
+        endMarker = L.marker([endPoint.lat, endPoint.lng], { icon: endIcon, draggable: true }).addTo(leafletMap);
+        endMarker.on('dragend', async function (e) {
+          const pos = e.target.getLatLng();
+          await setPointByCoords('end', pos.lat, pos.lng);
+        });
       }
     }
+
+    // -------------------------------------------------------------------------
+    // 4. ARAMA & FİRMA / ŞEHİR ÖNERİ LİSTESİ
+    // -------------------------------------------------------------------------
+    let searchTimers = { start: null, end: null };
 
     function handleSearchInput(target, query) {
-      toggleClearButtons();
-      clearTimeout(searchDebounceTimer);
-      if (searchAbortController) {
-        searchAbortController.abort();
-      }
+      const listEl = document.getElementById(target === 'start' ? 'startSuggestions' : 'endSuggestions');
+      const trimmed = query.trim();
 
-      const trimmed = (query || '').trim();
-      if (trimmed.length < 2) {
-        renderSuggestions(target, trimmed, [], false);
+      if (!trimmed) {
+        listEl.classList.add('hidden');
         return;
       }
 
-      renderSuggestions(target, trimmed, [], true);
+      const normQ = normalizeTr(trimmed);
+      const localMatches = [...LOGISTICS_HUBS, ...CITIES_81]
+        .filter(item => normalizeTr(item.name).includes(normQ))
+        .slice(0, 5)
+        .map(item => ({ name: item.name, sub: 'Türkiye', lat: item.lat, lng: item.lng, source: 'local' }));
 
-      searchDebounceTimer = setTimeout(async () => {
-        // 1. GOOGLE MAPS PLACES API (NEW) - AutocompleteSuggestion
+      renderSuggestions(target, localMatches);
+
+      clearTimeout(searchTimers[target]);
+      searchTimers[target] = setTimeout(async () => {
+        if (trimmed.length < 2) return;
+
+        // 1) Google Places API (New) aktifse firma & adres ara
         if (mapEngine === 'google' && window.google && google.maps && google.maps.places && google.maps.places.AutocompleteSuggestion) {
           try {
-            if (!googleAutocompleteSessionToken) {
-              googleAutocompleteSessionToken = new google.maps.places.AutocompleteSessionToken();
-            }
             const { suggestions } = await google.maps.places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
               input: trimmed,
               includedRegionCodes: ['tr'],
-              language: 'tr',
-              sessionToken: googleAutocompleteSessionToken
+              language: 'tr'
             });
-            const gResults = (suggestions || [])
-              .filter(s => s.placePrediction)
-              .slice(0, 7)
-              .map(s => {
-                const p = s.placePrediction;
-                const mainText = p.mainText ? p.mainText.text : (p.text ? p.text.text : trimmed);
-                const subText = p.secondaryText ? p.secondaryText.text : 'Google Haritalar';
+            if (suggestions && suggestions.length > 0) {
+              const gItems = suggestions.slice(0, 6).map(s => {
+                const pred = s.placePrediction;
                 return {
-                  label: mainText,
-                  sub: subText,
-                  placeId: p.placeId,
-                  placePrediction: p,
-                  badge: 'Google Firma/Yer'
+                  name: pred.mainText ? pred.mainText.text : pred.text.text,
+                  sub: pred.secondaryText ? pred.secondaryText.text : 'Google Haritalar',
+                  placePrediction: pred,
+                  source: 'google'
                 };
               });
-            renderSuggestions(target, trimmed, gResults, false);
-          } catch (err) {
-            renderSuggestions(target, trimmed, [], false);
-          }
-          return;
+              renderSuggestions(target, gItems);
+              return;
+            }
+          } catch (err) {}
         }
 
-        // 2. ÜCRETSİZ AÇIK KAYNAK HARİTA ARAMASI (Photon + Nominatim)
-        searchAbortController = new AbortController();
-        const signal = searchAbortController.signal;
-
+        // 2) Ücretsiz OpenStreetMap / Photon Firma & Adres Aramaları
         try {
-          const [photonRes, nomRes] = await Promise.allSettled([
-            fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&lat=39.2&lon=35.2&limit=6`, { signal }),
-            fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=tr&limit=6&accept-language=tr&q=${encodeURIComponent(trimmed)}`, { signal })
+          const [photonRes, nominatimRes] = await Promise.allSettled([
+            fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&lat=39.0&lon=35.2&limit=6`),
+            fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(trimmed)}&countrycodes=tr&limit=6&accept-language=tr`)
           ]);
 
           const remoteItems = [];
+          const seen = new Set(localMatches.map(m => normalizeTr(m.name)));
 
-          if (photonRes.status === 'fulfilled' && photonRes.value.ok) {
-            const pData = await photonRes.value.json();
-            (pData.features || []).forEach(f => {
-              const props = f.properties || {};
-              const coords = f.geometry && f.geometry.coordinates;
-              if (!coords) return;
-              if (props.countrycode && props.countrycode.toUpperCase() !== 'TR') return;
-              const lat = coords[1];
-              const lng = coords[0];
-              const nearest = findNearestCity(lat, lng);
-              const name = props.name || props.street || props.city || trimmed;
-              const city = props.state || props.city || nearest.name;
-              const subParts = [props.district || props.county, city].filter(Boolean);
-              remoteItems.push({
-                label: name,
-                sub: subParts.join(', '),
-                lat,
-                lng,
-                city: nearest.name,
-                price: nearest.price,
-                badge: props.osm_value === 'industrial' || props.osm_key === 'amenity' ? 'Tesis/Firma' : 'Adres'
-              });
-            });
-          }
-
-          if (nomRes.status === 'fulfilled' && nomRes.value.ok) {
-            const nData = await nomRes.value.json();
-            (nData || []).forEach(item => {
-              const lat = parseFloat(item.lat);
-              const lng = parseFloat(item.lon);
-              const nearest = findNearestCity(lat, lng);
+          if (nominatimRes.status === 'fulfilled' && nominatimRes.value.ok) {
+            const nData = await nominatimRes.value.json();
+            nData.forEach(item => {
               const parts = (item.display_name || '').split(',').map(s => s.trim());
-              const title = item.name || parts[0] || trimmed;
-              const sub = parts.slice(1, 4).join(', ');
-              if (!remoteItems.some(x => normalizeTr(x.label) === normalizeTr(title) && Math.hypot(x.lat - lat, x.lng - lng) < 0.02)) {
+              const mainName = parts[0] || item.name;
+              const subText = parts.slice(1, 4).join(', ');
+              const key = normalizeTr(mainName + subText);
+              if (mainName && !seen.has(key)) {
+                seen.add(key);
                 remoteItems.push({
-                  label: title,
-                  sub: sub || nearest.name,
-                  lat,
-                  lng,
-                  city: nearest.name,
-                  price: nearest.price,
-                  badge: item.category === 'office' || item.category === 'shop' || item.category === 'amenity' ? 'İşletme' : 'Konum'
+                  name: mainName,
+                  sub: subText || 'Türkiye',
+                  lat: parseFloat(item.lat),
+                  lng: parseFloat(item.lon),
+                  source: 'osm'
                 });
               }
             });
           }
 
-          renderSuggestions(target, trimmed, remoteItems.slice(0, 7), false);
-        } catch (err) {
-          if (err.name !== 'AbortError') {
-            renderSuggestions(target, trimmed, [], false);
+          if (photonRes.status === 'fulfilled' && photonRes.value.ok) {
+            const pData = await photonRes.value.json();
+            (pData.features || []).forEach(f => {
+              const p = f.properties || {};
+              if (p.countrycode && p.countrycode !== 'TR') return;
+              const mainName = p.name || p.city || p.state;
+              const subText = [p.district, p.city, p.state].filter(Boolean).join(', ');
+              const key = normalizeTr(mainName + subText);
+              if (mainName && !seen.has(key)) {
+                seen.add(key);
+                remoteItems.push({
+                  name: mainName,
+                  sub: subText || 'Türkiye',
+                  lat: f.geometry.coordinates[1],
+                  lng: f.geometry.coordinates[0],
+                  source: 'osm'
+                });
+              }
+            });
           }
-        }
+
+          renderSuggestions(target, [...localMatches, ...remoteItems].slice(0, 8));
+        } catch (e) {}
       }, 280);
     }
 
-    // Dışarı tıklanınca öneri listelerini kapat
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('#originInput') && !e.target.closest('#originSuggestions')) {
-        hideSuggestions('origin');
+    function renderSuggestions(target, items) {
+      const listEl = document.getElementById(target === 'start' ? 'startSuggestions' : 'endSuggestions');
+      if (!items.length) {
+        listEl.classList.add('hidden');
+        return;
       }
-      if (!e.target.closest('#destInput') && !e.target.closest('#destSuggestions')) {
-        hideSuggestions('dest');
+
+      listEl.innerHTML = '';
+      items.forEach(item => {
+        const li = document.createElement('li');
+        li.className = 'px-3.5 py-2.5 hover:bg-slate-50 cursor-pointer flex items-start justify-between gap-2 transition';
+        li.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-slate-800 truncate">${item.name}</div>
+            <div class="text-[10px] text-slate-400 truncate">${item.sub || ''}</div>
+          </div>
+          <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0 mt-0.5">
+            ${item.source === 'google' ? 'Google' : 'Harita'}
+          </span>
+        `;
+        li.onclick = async () => {
+          listEl.classList.add('hidden');
+          if (item.source === 'google' && item.placePrediction) {
+            try {
+              const place = item.placePrediction.toPlace();
+              await place.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] });
+              const loc = place.location;
+              const fullName = place.displayName || item.name;
+              applySelectedLocation(target, { name: fullName, lat: loc.lat(), lng: loc.lng() });
+            } catch (err) {
+              showToast('Konum koordinatı alınamadı, tekrar deneyin.');
+            }
+          } else {
+            const displayLabel = item.sub && item.sub !== 'Türkiye' && !item.name.includes(item.sub.split(',')[0])
+              ? `${item.name} (${item.sub.split(',')[0].trim()})`
+              : item.name;
+            applySelectedLocation(target, { name: displayLabel, lat: item.lat, lng: item.lng });
+          }
+        };
+        listEl.appendChild(li);
+      });
+
+      listEl.classList.remove('hidden');
+    }
+
+    function applySelectedLocation(target, locObj) {
+      if (target === 'start') {
+        startPoint = locObj;
+        document.getElementById('startInput').value = locObj.name;
+      } else {
+        endPoint = locObj;
+        document.getElementById('endInput').value = locObj.name;
+      }
+      updateMarkers();
+      calculateRoute();
+    }
+
+    function clearInput(target) {
+      const input = document.getElementById(target === 'start' ? 'startInput' : 'endInput');
+      const listEl = document.getElementById(target === 'start' ? 'startSuggestions' : 'endSuggestions');
+      input.value = '';
+      listEl.classList.add('hidden');
+      input.focus();
+    }
+
+    function swapLocations() {
+      const temp = { ...startPoint };
+      startPoint = { ...endPoint };
+      endPoint = temp;
+      document.getElementById('startInput').value = startPoint.name;
+      document.getElementById('endInput').value = endPoint.name;
+      updateMarkers();
+      calculateRoute();
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#startInput') && !e.target.closest('#startSuggestions')) {
+        document.getElementById('startSuggestions').classList.add('hidden');
+      }
+      if (!e.target.closest('#endInput') && !e.target.closest('#endSuggestions')) {
+        document.getElementById('endSuggestions').classList.add('hidden');
       }
     });
 
-    // Rota Hesaplama (Google Routes API v2 + OSRM + Haversine Yedeği)
-    async function calculateRoute(fitBounds = true) {
-      document.getElementById('openGmapsLink').href =
-        `https://www.google.com/maps/dir/?api=1&origin=${originPoint.lat},${originPoint.lng}&destination=${destPoint.lat},${destPoint.lng}&travelmode=driving`;
-
+    // -------------------------------------------------------------------------
+    // 5. GERÇEK KARAYOLU ROTA + ALTERNATİF ROTALAR + BAREMLİ FİYAT HESABI
+    // -------------------------------------------------------------------------
+    async function calculateRoute() {
       const spinner = document.getElementById('routeSpinner');
       spinner.classList.remove('hidden');
 
-      if (mapEngine === 'google' && appSettings.googleApiKey) {
-        try {
-          const routesRes = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Goog-Api-Key': appSettings.googleApiKey,
-              'X-Goog-FieldMask': 'routes.distanceMeters,routes.polyline.encodedPolyline'
-            },
-            body: JSON.stringify({
-              origin: { location: { latLng: { latitude: originPoint.lat, longitude: originPoint.lng } } },
-              destination: { location: { latLng: { latitude: destPoint.lat, longitude: destPoint.lng } } },
-              travelMode: 'DRIVE'
-            })
-          });
-
-          if (routesRes.ok) {
-            const routesData = await routesRes.json();
-            if (routesData.routes && routesData.routes.length > 0) {
-              const r = routesData.routes[0];
-              currentDistanceKm = Math.max(1, Math.round((r.distanceMeters || 0) / 1000));
-              if (r.polyline && r.polyline.encodedPolyline && google.maps.geometry && google.maps.geometry.encoding) {
-                const decodedPath = google.maps.geometry.encoding.decodePath(r.polyline.encodedPolyline);
-                drawGooglePolyline(decodedPath, fitBounds);
-              }
-              calculatePrice();
-              spinner.classList.add('hidden');
-              return;
-            }
-          }
-        } catch (e) {}
-      }
+      const gmapsLink = `https://www.google.com/maps/dir/${encodeURIComponent(startPoint.lat + ',' + startPoint.lng)}/${encodeURIComponent(endPoint.lat + ',' + endPoint.lng)}`;
+      document.getElementById('gmapsExternalBtn').href = gmapsLink;
 
       try {
-        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${originPoint.lng},${originPoint.lat};${destPoint.lng},${destPoint.lat}?overview=full&geometries=geojson`;
-        const res = await fetch(osrmUrl);
-        if (!res.ok) throw new Error('OSRM error');
-        const data = await res.json();
-
-        if (data.routes && data.routes.length > 0) {
-          const route = data.routes[0];
-          currentDistanceKm = Math.max(1, Math.round(route.distance / 1000));
-
-          if (mapEngine === 'google' && googleMap) {
-            const gPath = route.geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] }));
-            drawGooglePolyline(gPath, fitBounds);
-          } else {
-            if (routeLine) {
-              leafletMap.removeLayer(routeLine);
-            }
-            const latLngs = route.geometry.coordinates.map(c => [c[1], c[0]]);
-            routeLine = L.polyline(latLngs, {
-              color: '#0B2545',
-              weight: 5,
-              opacity: 0.88,
-              lineJoin: 'round'
-            }).addTo(leafletMap);
-
-            if (fitBounds) {
-              leafletMap.fitBounds(routeLine.getBounds(), {
-                paddingTopLeft: [40, 260],
-                paddingBottomRight: [40, 40]
-              });
-            }
+        const url = `https://router.project-osrm.org/route/v1/driving/${startPoint.lng},${startPoint.lat};${endPoint.lng},${endPoint.lat}?overview=full&geometries=geojson&alternatives=true`;
+        const res = await fetch(url);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.routes && data.routes.length > 0) {
+            availableRoutes = data.routes.slice(0, 3).map((r, idx) => {
+              const km = Math.max(1, Math.round(r.distance / 1000));
+              const durationMin = Math.round((r.duration || 0) / 60);
+              const hours = Math.floor(durationMin / 60);
+              const mins = durationMin % 60;
+              const durationText = hours > 0 ? `${hours} sa ${mins} dk` : `${mins} dk`;
+              const mainRoad = (r.legs && r.legs[0] && r.legs[0].summary) ? r.legs[0].summary : (idx === 0 ? 'Ana Güzergah' : `Alternatif ${idx}`);
+              return {
+                index: idx,
+                km,
+                durationText,
+                summary: mainRoad,
+                coords: r.geometry.coordinates
+              };
+            });
+            selectedRouteIndex = 0;
+            currentDistanceKm = availableRoutes[0].km;
+            renderAlternativeRoutes();
+            drawRoutesOnMap(true);
+            calculatePrice();
+            spinner.classList.add('hidden');
+            return;
           }
-
-          calculatePrice();
-          spinner.classList.add('hidden');
-          return;
         }
-      } catch (err) {}
+      } catch (e) {}
 
-      fallbackHaversine(fitBounds);
+      // Yedek kuş uçuşu * 1.22 karayolu katsayısı
+      const R = 6371;
+      const dLat = (endPoint.lat - startPoint.lat) * Math.PI / 180;
+      const dLon = (endPoint.lng - startPoint.lng) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(startPoint.lat * Math.PI / 180) * Math.cos(endPoint.lat * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      const straightKm = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      currentDistanceKm = Math.max(1, Math.round(straightKm * 1.22));
+      availableRoutes = [{
+        index: 0,
+        km: currentDistanceKm,
+        durationText: '',
+        summary: 'Tahmini Güzergah',
+        coords: [[startPoint.lng, startPoint.lat], [endPoint.lng, endPoint.lat]]
+      }];
+      selectedRouteIndex = 0;
+      renderAlternativeRoutes();
+      drawRoutesOnMap(true);
+      calculatePrice();
       spinner.classList.add('hidden');
     }
 
-    function drawGooglePolyline(path, fitBounds = true) {
-      if (!googleMap) return;
-      if (googleRoutePolyline) {
-        googleRoutePolyline.setMap(null);
-      }
-      googleRoutePolyline = new google.maps.Polyline({
-        path: path,
-        geodesic: true,
-        strokeColor: '#0B2545',
-        strokeOpacity: 0.9,
-        strokeWeight: 5,
-        map: googleMap
-      });
-      if (fitBounds && path.length > 0) {
-        const bounds = new google.maps.LatLngBounds();
-        path.forEach(pt => bounds.extend(pt));
-        googleMap.fitBounds(bounds, { top: 240, bottom: 40, left: 40, right: 40 });
-      }
-    }
-
-    function fallbackHaversine(fitBounds = true) {
-      const R = 6371;
-      const dLat = (destPoint.lat - originPoint.lat) * Math.PI / 180;
-      const dLon = (destPoint.lng - originPoint.lng) * Math.PI / 180;
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(originPoint.lat * Math.PI / 180) *
-          Math.cos(destPoint.lat * Math.PI / 180) *
-          Math.sin(dLon / 2) *
-          Math.sin(dLon / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      currentDistanceKm = Math.max(1, Math.round(R * c * 1.22));
-
-      if (mapEngine === 'google' && googleMap) {
-        drawGooglePolyline(
-          [
-            { lat: originPoint.lat, lng: originPoint.lng },
-            { lat: destPoint.lat, lng: destPoint.lng }
-          ],
-          fitBounds
-        );
-      } else if (leafletMap) {
-        if (routeLine) leafletMap.removeLayer(routeLine);
-        routeLine = L.polyline(
-          [
-            [originPoint.lat, originPoint.lng],
-            [destPoint.lat, destPoint.lng]
-          ],
-          { color: '#0B2545', weight: 4, dashArray: '8, 8' }
-        ).addTo(leafletMap);
-        if (fitBounds) {
-          leafletMap.fitBounds(routeLine.getBounds(), {
-            paddingTopLeft: [40, 260],
-            paddingBottomRight: [40, 40]
-          });
-        }
-      }
+    function selectAlternativeRoute(idx) {
+      if (!availableRoutes[idx]) return;
+      selectedRouteIndex = idx;
+      currentDistanceKm = availableRoutes[idx].km;
+      renderAlternativeRoutes();
+      drawRoutesOnMap(false);
       calculatePrice();
     }
 
-    // E-Tablo Formülüne Göre Maliyet Hesabı (Yönetici Katsayıları İle)
-    function calculatePrice() {
-      const km = Math.max(0, Number(currentDistanceKm) || 0);
+    function computePriceForKm(kmVal) {
+      const km = Math.max(0, Number(kmVal) || 0);
       const dieselPrice = Math.max(0, parseFloat(document.getElementById('dieselPriceInput').value) || 0);
+      const barems = (appSettings.barems && appSettings.barems.length > 0) ? appSettings.barems : DEFAULT_BAREMS;
+      let baremMultiplier = barems[barems.length - 1].multiplier;
+      for (let i = 0; i < barems.length; i++) {
+        if (barems[i].maxKm === null || km <= barems[i].maxKm) {
+          baremMultiplier = barems[i].multiplier;
+          break;
+        }
+      }
+      return km * baremMultiplier * appSettings.fuelRatio * dieselPrice;
+    }
 
-      let baremMultiplier = appSettings.tier1;
-      if (km > 1000) {
-        baremMultiplier = appSettings.tier3;
-      } else if (km > 600) {
-        baremMultiplier = appSettings.tier2;
+    function renderAlternativeRoutes() {
+      const wrapper = document.getElementById('alternativeRoutesWrapper');
+      const listEl = document.getElementById('alternativeRoutesList');
+      const countBadge = document.getElementById('routeCountBadge');
+
+      if (!availableRoutes || availableRoutes.length <= 1) {
+        wrapper.classList.add('hidden');
+        return;
       }
 
-      const baremKm = km * baremMultiplier;
-      const totalPrice = baremKm * appSettings.fuelRatio * dieselPrice;
+      wrapper.classList.remove('hidden');
+      countBadge.textContent = `${availableRoutes.length} alternatif`;
+
+      listEl.innerHTML = availableRoutes.map((r, idx) => {
+        const isSelected = idx === selectedRouteIndex;
+        const estPrice = computePriceForKm(r.km).toLocaleString('tr-TR', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        return `
+          <button
+            type="button"
+            onclick="selectAlternativeRoute(${idx})"
+            class="w-full text-left px-3 py-2 rounded-xl border transition flex items-center justify-between gap-2 ${
+              isSelected
+                ? 'bg-navy-50 border-navy-800 shadow-xs'
+                : 'bg-white hover:bg-slate-50 border-slate-200/80'
+            }"
+          >
+            <div class="min-w-0">
+              <div class="flex items-center space-x-1.5">
+                <span class="w-2 h-2 rounded-full shrink-0 ${isSelected ? 'bg-navy-900' : 'bg-slate-400'}"></span>
+                <span class="text-xs font-bold ${isSelected ? 'text-navy-900' : 'text-slate-700'} truncate">
+                  ${idx === 0 ? '1. Ana Rota' : `${idx + 1}. Alternatif`} ${r.summary ? `(${r.summary})` : ''}
+                </span>
+              </div>
+              <div class="text-[10px] text-slate-500 pl-3.5 mt-0.5">
+                ${r.km.toLocaleString('tr-TR')} km ${r.durationText ? `• ~${r.durationText}` : ''}
+              </div>
+            </div>
+            <span class="text-xs font-extrabold shrink-0 ${isSelected ? 'text-navy-900' : 'text-slate-600'}">
+              ${estPrice} ₺
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function drawRoutesOnMap(shouldFitBounds) {
+      routeLayers.forEach(layer => {
+        if (mapEngine === 'google' && googleMap) {
+          try { layer.setMap(null); } catch (e) {}
+        } else if (leafletMap) {
+          try { leafletMap.removeLayer(layer); } catch (e) {}
+        }
+      });
+      routeLayers = [];
+
+      if (!availableRoutes.length) return;
+
+      const drawOrder = availableRoutes
+        .map((r, i) => ({ r, i }))
+        .sort((a, b) => (a.i === selectedRouteIndex ? 1 : b.i === selectedRouteIndex ? -1 : 0));
+
+      if (mapEngine === 'google' && googleMap) {
+        const bounds = new google.maps.LatLngBounds();
+
+        drawOrder.forEach(({ r, i }) => {
+          const isSelected = i === selectedRouteIndex;
+          const path = r.coords.map(c => ({ lat: c[1], lng: c[0] }));
+          path.forEach(pt => bounds.extend(pt));
+
+          const poly = new google.maps.Polyline({
+            path,
+            geodesic: true,
+            strokeColor: isSelected ? '#0b192c' : '#2563eb',
+            strokeOpacity: isSelected ? 0.96 : 0.75,
+            strokeWeight: isSelected ? 6 : 5,
+            zIndex: isSelected ? 10 : 2
+          });
+          poly.setMap(googleMap);
+          poly.addListener('click', () => selectAlternativeRoute(i));
+          routeLayers.push(poly);
+        });
+
+        if (shouldFitBounds) {
+          googleMap.fitBounds(bounds, { top: 60, right: 60, bottom: 60, left: 450 });
+        }
+      } else if (leafletMap) {
+        let allBounds = null;
+
+        drawOrder.forEach(({ r, i }) => {
+          const isSelected = i === selectedRouteIndex;
+          const latLngs = r.coords.map(c => [c[1], c[0]]);
+
+          const borderPoly = L.polyline(latLngs, {
+            color: '#ffffff',
+            weight: isSelected ? 9 : 7,
+            opacity: 0.9
+          }).addTo(leafletMap);
+
+          const poly = L.polyline(latLngs, {
+            color: isSelected ? '#0b192c' : '#2563eb',
+            weight: isSelected ? 6 : 4,
+            opacity: isSelected ? 0.95 : 0.78,
+            dashArray: isSelected ? null : '8, 6'
+          }).addTo(leafletMap);
+
+          const onSelect = (e) => {
+            L.DomEvent.stopPropagation(e);
+            selectAlternativeRoute(i);
+          };
+          borderPoly.on('click', onSelect);
+          poly.on('click', onSelect);
+
+          if (isSelected) {
+            borderPoly.bringToFront();
+            poly.bringToFront();
+          }
+          routeLayers.push(borderPoly, poly);
+
+          const b = poly.getBounds();
+          allBounds = allBounds ? allBounds.extend(b) : b;
+        });
+
+        if (shouldFitBounds && allBounds) {
+          leafletMap.fitBounds(allBounds, {
+            paddingTopLeft: [440, 60],
+            paddingBottomRight: [60, 60]
+          });
+        }
+      }
+    }
+
+    function calculatePrice() {
+      const km = Math.max(0, Number(currentDistanceKm) || 0);
+      const totalPrice = computePriceForKm(km);
 
       document.getElementById('distanceDisplay').textContent = km.toLocaleString('tr-TR');
       document.getElementById('totalPriceDisplay').textContent = totalPrice.toLocaleString('tr-TR', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       });
+
+      renderAlternativeRoutes();
     }
 
-    // Teklif Özetini Kopyala
-    function copySummary() {
-      const dieselPrice = parseFloat(document.getElementById('dieselPriceInput').value) || 0;
-      const totalPriceText = document.getElementById('totalPriceDisplay').textContent;
-      const summary =
-        `NAKLİYE FİYAT TEKLİFİ\n` +
-        `Güzergah: ${originPoint.label} -> ${destPoint.label}\n` +
-        `Toplam Mesafe: ${currentDistanceKm.toLocaleString('tr-TR')} km\n` +
-        `Mazot Birim Fiyatı: ${dieselPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺/lt\n` +
-        `Tahmini Nakliye Fiyatı: ${totalPriceText} ₺`;
+    // -------------------------------------------------------------------------
+    // 6. YÖNETİCİ PANELİ & DİNAMİK BAREM YÖNETİMİ
+    // -------------------------------------------------------------------------
+    function openAdminModal() {
+      if (!isAdminAuthenticated) {
+        document.getElementById('adminLoginPasswordInput').value = '';
+        document.getElementById('adminLoginModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('adminLoginPasswordInput').focus(), 50);
+        return;
+      }
 
+      draftBarems = JSON.parse(JSON.stringify(appSettings.barems));
+      renderAdminBarems();
+
+      document.getElementById('adminFuelRatio').value = appSettings.fuelRatio;
+      document.getElementById('adminSheetUrl').value = appSettings.sheetApiUrl || '';
+      document.getElementById('adminGoogleApiKey').value = appSettings.googleApiKey || '';
+      document.getElementById('adminNewPassword').value = '';
+      document.getElementById('currentOriginDisplay').textContent = `${window.location.origin}/*`;
+      document.getElementById('adminModal').classList.remove('hidden');
+    }
+
+    function renderAdminBarems() {
+      const listEl = document.getElementById('adminBaremList');
+      listEl.innerHTML = '';
+
+      draftBarems.forEach((b, idx) => {
+        const minKm = idx === 0 ? 0 : (draftBarems[idx - 1].maxKm || 0);
+        const isLast = idx === draftBarems.length - 1;
+
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-lg border border-slate-200/80';
+
+        row.innerHTML = `
+          <div class="col-span-4">
+            <div class="px-2.5 py-1.5 text-xs font-semibold text-slate-500 bg-slate-100 rounded-md">
+              ${minKm} km
+            </div>
+          </div>
+          <div class="col-span-4">
+            ${isLast
+              ? `<div class="px-2.5 py-1.5 text-xs font-bold text-navy-900 bg-navy-50 rounded-md text-center">Sınırsız (+)</div>`
+              : `<input
+                  type="number"
+                  min="${minKm + 1}"
+                  step="10"
+                  value="${b.maxKm}"
+                  onchange="updateDraftBaremMaxKm(${idx}, this.value)"
+                  class="w-full px-2 py-1.5 text-xs font-bold text-navy-900 border border-slate-300 rounded-md focus:outline-none focus:border-navy-900"
+                />`
+            }
+          </div>
+          <div class="col-span-3">
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              value="${b.multiplier}"
+              onchange="updateDraftBaremMultiplier(${idx}, this.value)"
+              class="w-full px-2 py-1.5 text-xs font-bold text-emerald-700 border border-slate-300 rounded-md focus:outline-none focus:border-navy-900"
+            />
+          </div>
+          <div class="col-span-1 flex justify-center">
+            ${(!isLast && draftBarems.length > 2)
+              ? `<button type="button" onclick="removeBaremRow(${idx})" title="Baremi Sil" class="text-slate-400 hover:text-rose-600 p-1">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>`
+              : `<span class="text-slate-300 text-xs">-</span>`
+            }
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    function updateDraftBaremMaxKm(idx, val) {
+      const num = Math.max(1, Math.round(Number(val) || 0));
+      draftBarems[idx].maxKm = num;
+      draftBarems = normalizeBarems(draftBarems);
+      renderAdminBarems();
+    }
+
+    function updateDraftBaremMultiplier(idx, val) {
+      const mult = parseFloat(val);
+      if (!isNaN(mult) && mult > 0) {
+        draftBarems[idx].multiplier = mult;
+      }
+    }
+
+    function addBaremRow() {
+      const insertIdx = Math.max(0, draftBarems.length - 1);
+      const prevMax = insertIdx > 0 ? (draftBarems[insertIdx - 1].maxKm || 600) : 0;
+      const newMax = prevMax + 500;
+      const prevMult = draftBarems[insertIdx] ? draftBarems[insertIdx].multiplier : 1.50;
+      draftBarems.splice(insertIdx, 0, { maxKm: newMax, multiplier: prevMult });
+      draftBarems = normalizeBarems(draftBarems);
+      renderAdminBarems();
+    }
+
+    function removeBaremRow(idx) {
+      if (draftBarems.length <= 2) return;
+      draftBarems.splice(idx, 1);
+      draftBarems = normalizeBarems(draftBarems);
+      renderAdminBarems();
+    }
+
+    function closeAdminLoginModal() {
+      document.getElementById('adminLoginModal').classList.add('hidden');
+    }
+
+    async function submitAdminLogin(e) {
+      e.preventDefault();
+      const entered = document.getElementById('adminLoginPasswordInput').value;
+      const enteredHash = await sha256Hex(entered);
+      if (enteredHash === appSettings.adminPassHash) {
+        isAdminAuthenticated = true;
+        closeAdminLoginModal();
+        openAdminModal();
+      } else {
+        showToast('Hatalı yönetici şifresi!');
+        document.getElementById('adminLoginPasswordInput').select();
+      }
+    }
+
+    function logoutAdmin() {
+      isAdminAuthenticated = false;
+      closeAdminModal();
+      showToast('Yönetici oturumu kilitlendi.');
+    }
+
+    function closeAdminModal() {
+      document.getElementById('adminModal').classList.add('hidden');
+    }
+
+    async function saveAdminSettings() {
+      const prevKey = appSettings.googleApiKey;
+      const newKey = document.getElementById('adminGoogleApiKey').value.trim();
+      const newSheetUrl = document.getElementById('adminSheetUrl').value.trim();
+      const newPass = document.getElementById('adminNewPassword').value.trim();
+
+      appSettings.barems = normalizeBarems(draftBarems);
+      appSettings.fuelRatio = parseFloat(document.getElementById('adminFuelRatio').value) || 0.35;
+      appSettings.googleApiKey = newKey;
+      appSettings.sheetApiUrl = newSheetUrl;
+
+      if (newPass.length >= 4) {
+        appSettings.adminPassHash = await sha256Hex(newPass);
+      } else if (newPass.length > 0 && newPass.length < 4) {
+        showToast('Yeni şifre en az 4 karakter olmalıdır.');
+        return;
+      }
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appSettings));
+      } catch (e) {}
+
+      calculatePrice();
+      closeAdminModal();
+
+      if (newSheetUrl) {
+        await syncFromCentralSheet();
+      }
+
+      if (prevKey !== newKey) {
+        if (newKey.length > 15) {
+          showToast('Ayarlar kaydedildi. Google Maps başlatılıyor...');
+          loadGoogleMapsScript(newKey);
+        } else {
+          showToast('Ayarlar kaydedildi. Standart haritaya geçildi.');
+          fallbackToLeaflet();
+        }
+      } else {
+        showToast('Yönetici ayarları ve baremler kaydedildi.');
+      }
+    }
+
+    function resetAdminDefaults() {
+      appSettings = {
+        ...DEFAULT_SETTINGS,
+        barems: JSON.parse(JSON.stringify(DEFAULT_BAREMS)),
+        adminPassHash: appSettings.adminPassHash
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appSettings));
+      } catch (e) {}
+      draftBarems = JSON.parse(JSON.stringify(appSettings.barems));
+      renderAdminBarems();
+      document.getElementById('adminFuelRatio').value = appSettings.fuelRatio;
+      document.getElementById('adminSheetUrl').value = '';
+      document.getElementById('adminGoogleApiKey').value = '';
+      calculatePrice();
+      showToast('Katsayılar varsayılan değerlere döndürüldü.');
+    }
+
+    function copyCurrentOrigin() {
+      const text = `${window.location.origin}/*`;
       const ta = document.createElement('textarea');
-      ta.value = summary;
+      ta.value = text;
       document.body.appendChild(ta);
       ta.select();
-      try {
-        document.execCommand('copy');
-        showToast('Teklif özeti panoya kopyalandı');
-      } catch (e) {
-        showToast('Kopyalama başarısız');
-      }
+      document.execCommand('copy');
       document.body.removeChild(ta);
+      showToast(`Alan adı kopyalandı: ${text}`);
     }
 
-    // Minimal Bildirim Mesajı
-    let toastTimeout = null;
+    // -------------------------------------------------------------------------
+    // 7. KOPYALAMA & BİLDİRİM
+    // -------------------------------------------------------------------------
+    function copyQuote() {
+      const startName = document.getElementById('startInput').value || startPoint.name;
+      const endName = document.getElementById('endInput').value || endPoint.name;
+      const diesel = document.getElementById('dieselPriceInput').value;
+      const priceText = document.getElementById('totalPriceDisplay').textContent;
+
+      const summary = `${startName} → ${endName} | Mesafe: ${currentDistanceKm} km | Mazot: ${diesel} ₺/lt | Tahmini Nakliye Fiyatı: ${priceText} ₺`;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = summary;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+
+      showToast('Hesaplama özeti kopyalandı');
+    }
+
     function showToast(msg) {
-      const box = document.getElementById('toastBox');
-      document.getElementById('toastText').textContent = msg;
-      box.classList.remove('opacity-0', 'translate-y-2');
-      clearTimeout(toastTimeout);
-      toastTimeout = setTimeout(() => {
-        box.classList.add('opacity-0', 'translate-y-2');
-      }, 2600);
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3200);
     }
 
-    // Sayfa Yüklendiğinde Başlat
-    window.addEventListener('DOMContentLoaded', () => {
-      checkAdminVisibility();
-      toggleClearButtons();
-      initLeafletMap();
-      if (appSettings.sheetApiUrl) {
-        syncFromGoogleSheet(appSettings.sheetApiUrl);
-      }
-      if (appSettings.googleApiKey) {
-        loadGoogleMapsScript(appSettings.googleApiKey, true);
-      }
-    });
+    window.addEventListener('load', initApp);
   </script>
 </body>
 </html>
