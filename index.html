@@ -116,7 +116,7 @@
   <div id="map"></div>
 
   <!-- Sağ Üst: Gizli Yönetici Erişim Butonu (Sadece URL'de ?yonetici=1 varsa görünür) -->
-  <div id="adminTriggerWrap" style="z-index: 40;" class="fixed top-4 right-4 z-40 hidden items-center gap-2">
+  <div id="adminTriggerWrap" style="z-index: 9999;" class="fixed top-4 right-4 hidden items-center gap-2">
     <button
       type="button"
       onclick="openAdminModal()"
@@ -506,7 +506,7 @@
             <input
               id="adminGoogleApiKey"
               type="text"
-              placeholder="AIzaSyCAM5L2MMbMT0Qn4bCvo-5Q_3BdS0KgSQA"
+              placeholder="AIzaSy..."
               class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-navy-900"
             />
             <div class="mt-1.5 flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
@@ -581,7 +581,7 @@
         { maxKm: null, multiplier: 1.50 }
       ],
       sheetApiUrl: '',
-      googleApiKey: 'AIzaSyCAM5L2MMbMT0Qn4bCvo-5Q_3BdS0KgSQA',
+      googleApiKey: '',
       adminPassword: '1234',
       lastFuelSync: ''
     };
@@ -809,7 +809,7 @@
 
       const script = document.createElement('script');
       script.id = 'gmapsScript';
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places,geometry&language=tr&region=TR&callback=initGoogleMap`;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=geometry&language=tr&region=TR&callback=initGoogleMap`;
       script.async = true;
       script.defer = true;
       script.onerror = () => {
@@ -896,46 +896,14 @@
           }
         });
 
-        bindGooglePlacesAutocomplete();
         calculateRoute();
       } catch (err) {
         console.error('Google Map init error:', err);
       }
     };
 
-    function bindGooglePlacesAutocomplete() {
-      if (!(window.google && google.maps && google.maps.places)) return;
-      const options = { componentRestrictions: { country: 'tr' }, fields: ['name', 'formatted_address', 'geometry'] };
-
-      const startAuto = new google.maps.places.Autocomplete(document.getElementById('startInput'), options);
-      startAuto.addListener('place_changed', () => {
-        const place = startAuto.getPlace();
-        if (place && place.geometry && place.geometry.location) {
-          document.getElementById('startSuggestions').classList.add('hidden');
-          setLocation('start', {
-            name: place.name || place.formatted_address,
-            lat: place.geometry.location.lat(),
-            lng: place.geometry.location.lng()
-          });
-        }
-      });
-
-      const endAuto = new google.maps.places.Autocomplete(document.getElementById('endInput'), options);
-      endAuto.addListener('place_changed', () => {
-        const place = endAuto.getPlace();
-        if (place && place.geometry && place.geometry.location) {
-          document.getElementById('endSuggestions').classList.add('hidden');
-          setLocation('end', {
-            name: place.name || place.formatted_address,
-            lat: place.geometry.location.lat(),
-            lng: place.geometry.location.lng()
-          });
-        }
-      });
-    }
-
     // =========================================================================
-    // 4. KONUM ARAMA, SEÇİM VE TERS GEOCODING
+    // 4. KONUM ARAMA (PLACES API NEW + NOMINATIM), SEÇİM VE TERS GEOCODING
     // =========================================================================
     function setupSearchInputs() {
       let debounceTimer = null;
@@ -949,10 +917,6 @@
           clearTimeout(debounceTimer);
           if (q.length < 2) {
             box.classList.add('hidden');
-            return;
-          }
-          // Google Places Autocomplete aktifse yerel önerileri yalnızca Google sonuç vermezse göster
-          if (mapEngine === 'google' && window.google && google.maps && google.maps.places) {
             return;
           }
           debounceTimer = setTimeout(() => searchLocations(type, q), 280);
@@ -975,34 +939,100 @@
       });
     }
 
+    async function searchGooglePlacesNew(query) {
+      const apiKey = (appSettings.googleApiKey || '').trim();
+      if (!apiKey || apiKey.length < 10) return [];
+      try {
+        const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': apiKey
+          },
+          body: JSON.stringify({
+            input: query,
+            languageCode: 'tr',
+            includedRegionCodes: ['tr']
+          })
+        });
+        if (!res.ok) return [];
+        const data = await res.json();
+        if (!data || !Array.isArray(data.suggestions)) return [];
+
+        return data.suggestions
+          .filter(s => s.placePrediction && s.placePrediction.placeId)
+          .slice(0, 5)
+          .map(s => {
+            const p = s.placePrediction;
+            const mainText = p.structuredFormat?.mainText?.text || p.text?.text || query;
+            const subText = p.structuredFormat?.secondaryText?.text || 'Türkiye';
+            return {
+              name: mainText,
+              sub: subText,
+              placeId: p.placeId,
+              isGooglePlace: true
+            };
+          });
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function resolveGooglePlaceCoords(placeId) {
+      const apiKey = (appSettings.googleApiKey || '').trim();
+      if (!apiKey || !placeId) return null;
+      try {
+        const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
+          headers: {
+            'X-Goog-Api-Key': apiKey,
+            'X-Goog-FieldMask': 'displayName,formattedAddress,location'
+          }
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data && data.location) {
+          return {
+            name: data.displayName?.text || data.formattedAddress || '',
+            lat: data.location.latitude,
+            lng: data.location.longitude
+          };
+        }
+      } catch (e) {}
+      return null;
+    }
+
     async function searchLocations(type, query) {
       const box = document.getElementById(`${type}Suggestions`);
       const norm = query.toLocaleLowerCase('tr-TR');
 
       const localMatches = TR_CITIES
         .filter(c => c.name.toLocaleLowerCase('tr-TR').includes(norm))
-        .slice(0, 4)
+        .slice(0, 3)
         .map(c => ({ name: c.name, sub: 'Türkiye', lat: c.lat, lng: c.lng }));
 
-      let remoteMatches = [];
-      try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=tr&limit=5&q=${encodeURIComponent(query)}`;
-        const res = await fetch(url, { headers: { 'Accept-Language': 'tr' } });
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          remoteMatches = data.map(item => {
-            const parts = item.display_name.split(',');
-            return {
-              name: parts.slice(0, 2).join(',').trim(),
-              sub: parts.slice(2, 4).join(',').trim() || 'Türkiye',
-              lat: parseFloat(item.lat),
-              lng: parseFloat(item.lon)
-            };
-          });
-        }
-      } catch (e) {}
+      let googleMatches = await searchGooglePlacesNew(query);
 
-      const merged = [...localMatches, ...remoteMatches].slice(0, 6);
+      let remoteMatches = [];
+      if (googleMatches.length === 0) {
+        try {
+          const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=tr&limit=5&q=${encodeURIComponent(query)}`;
+          const res = await fetch(url, { headers: { 'Accept-Language': 'tr' } });
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            remoteMatches = data.map(item => {
+              const parts = item.display_name.split(',');
+              return {
+                name: parts.slice(0, 2).join(',').trim(),
+                sub: parts.slice(2, 4).join(',').trim() || 'Türkiye',
+                lat: parseFloat(item.lat),
+                lng: parseFloat(item.lon)
+              };
+            });
+          }
+        } catch (e) {}
+      }
+
+      const merged = [...googleMatches, ...localMatches, ...remoteMatches].slice(0, 6);
       if (merged.length === 0) {
         box.classList.add('hidden');
         return;
@@ -1017,8 +1047,19 @@
           <span class="text-xs font-bold text-navy-900 truncate">${item.name}</span>
           <span class="text-[10px] text-slate-400 truncate">${item.sub}</span>
         `;
-        btn.onclick = () => {
+        btn.onclick = async () => {
           box.classList.add('hidden');
+          if (item.isGooglePlace && item.placeId) {
+            const details = await resolveGooglePlaceCoords(item.placeId);
+            if (details) {
+              setLocation(type, {
+                name: details.name || item.name,
+                lat: details.lat,
+                lng: details.lng
+              });
+              return;
+            }
+          }
           setLocation(type, item);
         };
         box.appendChild(btn);
