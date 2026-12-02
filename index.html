@@ -565,47 +565,108 @@
 
   <script>
     // =========================================================================
-    // 1. YÖNETİCİ AYARLARI, DİNAMİK BAREMLER & ŞİFRE YÖNETİMİ
+    // 1. VARSAYILAN AYARLAR VE GLOBAL DEĞİŞKENLER
     // =========================================================================
-    const STORAGE_KEY = 'nakliye_admin_settings_v4';
-    const DEFAULT_PASS_HASH = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4'; // SHA-256('1234')
-
-    // Ekran görüntünüzdeki 5 kademeli güncel barem tablosu
-    const DEFAULT_BAREMS = [
-      { maxKm: 250, multiplier: 2.30 },  // 0 - 250 KM -> x2.30
-      { maxKm: 600, multiplier: 2.00 },  // 250 - 600 KM -> x2.00
-      { maxKm: 1500, multiplier: 1.80 }, // 600 - 1500 KM -> x1.80
-      { maxKm: 2000, multiplier: 1.60 }, // 1500 - 2000 KM -> x1.60
-      { maxKm: null, multiplier: 1.50 }  // 2000+ KM (Sınırsız) -> x1.50
-    ];
+    const STORAGE_KEY = 'emakyapi_nakliye_settings_v2';
+    const AUTH_SESSION_KEY = 'emakyapi_nakliye_admin_auth';
 
     const DEFAULT_SETTINGS = {
-      barems: JSON.parse(JSON.stringify(DEFAULT_BAREMS)),
-      dieselPrice: 89.38, // Yedek mazot birim fiyatı (₺/lt)
-      autoFetchFuel: true, // Türkiye güncel pompa fiyatını otomatik çek
-      fuelRatio: 0.35,    // Yakıt %35
-      googleApiKey: 'AIzaSyCAM5L2MMbMT0Qn4bCvo-5Q_3BdS0KgSQA',   // Tüm ziyaretçilerde otomatik Google Maps için anahtarınızı buraya yazabilirsiniz
-      sheetApiUrl: '',    // Google E-Tablo Web App URL
-      adminPassHash: DEFAULT_PASS_HASH
+      dieselPrice: 89.38,
+      fuelRatio: 0.35,
+      barems: [
+        { maxKm: 250, multiplier: 2.30 },
+        { maxKm: 600, multiplier: 2.00 },
+        { maxKm: 1500, multiplier: 1.80 },
+        { maxKm: 2000, multiplier: 1.60 },
+        { maxKm: null, multiplier: 1.50 }
+      ],
+      sheetApiUrl: '',
+      googleApiKey: 'AIzaSyCAM5L2MMbMT0Qn4bCvo-5Q_3BdS0KgSQA',
+      adminPassword: '1234',
+      lastFuelSync: ''
     };
 
     let appSettings = loadSettings();
-    let isAdminAuthenticated = false;
-    let draftBarems = [];
-    let lastFuelSyncText = 'Otomatik kontrol bekleniyor';
+    let mapEngine = 'leaflet'; // 'google' veya 'leaflet'
+    let gMap = null;
+    let gStartMarker = null;
+    let gEndMarker = null;
+    let gRoutePolylines = [];
 
-    function normalizeBarems(list) {
-      if (!Array.isArray(list) || list.length === 0) {
-        return JSON.parse(JSON.stringify(DEFAULT_BAREMS));
+    let leafletMap = null;
+    let leafletStartMarker = null;
+    let leafletEndMarker = null;
+    let leafletRouteLayers = [];
+
+    let startPoint = { name: 'Ankara', lat: 39.9208, lng: 32.8541 };
+    let endPoint = { name: 'Samsun', lat: 41.2867, lng: 36.3300 };
+    let pickMode = 'start'; // 'start' | 'end'
+    let currentDistanceKm = 0;
+    let availableRoutes = [];
+    let selectedRouteIndex = 0;
+    let tempBarems = [];
+
+    // Türkiye Başlıca İl ve Lojistik Merkezleri (Hızlı Yerel Arama & Yedek)
+    const TR_CITIES = [
+      { name: 'Ankara', lat: 39.9208, lng: 32.8541 },
+      { name: 'İstanbul (Avrupa)', lat: 41.0082, lng: 28.9784 },
+      { name: 'İstanbul (Anadolu / Tuzla)', lat: 40.8438, lng: 29.3022 },
+      { name: 'İzmir', lat: 38.4237, lng: 27.1428 },
+      { name: 'Bursa', lat: 40.1885, lng: 29.0610 },
+      { name: 'Antalya', lat: 36.8969, lng: 30.7133 },
+      { name: 'Adana', lat: 37.0000, lng: 35.3213 },
+      { name: 'Konya', lat: 37.8746, lng: 32.4932 },
+      { name: 'Gaziantep', lat: 37.0662, lng: 37.3833 },
+      { name: 'Şanlıurfa', lat: 37.1591, lng: 38.7969 },
+      { name: 'Kocaeli (Gebze)', lat: 40.8028, lng: 29.4307 },
+      { name: 'Mersin (Liman)', lat: 36.8000, lng: 34.6333 },
+      { name: 'Diyarbakır', lat: 37.9144, lng: 40.2306 },
+      { name: 'Hatay (İskenderun)', lat: 36.5872, lng: 36.1735 },
+      { name: 'Manisa', lat: 38.6191, lng: 27.4289 },
+      { name: 'Kayseri', lat: 38.7312, lng: 35.4787 },
+      { name: 'Samsun', lat: 41.2867, lng: 36.3300 },
+      { name: 'Balıkesir', lat: 39.6484, lng: 27.8826 },
+      { name: 'Kahramanmaraş', lat: 37.5858, lng: 36.9371 },
+      { name: 'Van', lat: 38.4891, lng: 43.4089 },
+      { name: 'Aydın', lat: 37.8560, lng: 27.8416 },
+      { name: 'Denizli', lat: 37.7765, lng: 29.0864 },
+      { name: 'Sakarya', lat: 40.7569, lng: 30.3783 },
+      { name: 'Tekirdağ (Çerkezköy)', lat: 41.2858, lng: 28.0003 },
+      { name: 'Muğla', lat: 37.2153, lng: 28.3636 },
+      { name: 'Eskişehir', lat: 39.7767, lng: 30.5206 },
+      { name: 'Mardin', lat: 37.3212, lng: 40.7245 },
+      { name: 'Malatya', lat: 38.3552, lng: 38.3095 },
+      { name: 'Trabzon', lat: 41.0027, lng: 39.7168 },
+      { name: 'Erzurum', lat: 39.9000, lng: 41.2700 },
+      { name: 'Ordu', lat: 40.9839, lng: 37.8764 },
+      { name: 'Afyonkarahisar', lat: 38.7507, lng: 30.5567 },
+      { name: 'Sivas', lat: 39.7477, lng: 37.0179 },
+      { name: 'Tokat', lat: 40.3167, lng: 36.5500 },
+      { name: 'Zonguldak', lat: 41.4564, lng: 31.7987 },
+      { name: 'Çorum', lat: 40.5506, lng: 34.9556 },
+      { name: 'Elazığ', lat: 38.6810, lng: 39.2264 },
+      { name: 'Kütahya', lat: 39.4167, lng: 29.9833 },
+      { name: 'Aksaray', lat: 38.3687, lng: 34.0370 },
+      { name: 'Düzce', lat: 40.8438, lng: 31.1565 },
+      { name: 'Bolu', lat: 40.7392, lng: 31.6089 },
+      { name: 'Edirne (Kapıkule)', lat: 41.6818, lng: 26.5623 }
+    ];
+
+    function normalizeBarems(barems) {
+      if (!Array.isArray(barems) || barems.length === 0) {
+        return JSON.parse(JSON.stringify(DEFAULT_SETTINGS.barems));
       }
-      const finite = list
-        .filter(b => b.maxKm !== null && b.maxKm !== '' && !isNaN(parseFloat(b.maxKm)) && parseFloat(b.maxKm) > 0)
-        .map(b => ({ maxKm: parseFloat(b.maxKm), multiplier: parseFloat(b.multiplier) || 1.50 }))
+      const finite = barems
+        .filter(b => b.maxKm !== null && !isNaN(Number(b.maxKm)) && Number(b.maxKm) > 0)
+        .map(b => ({ maxKm: Number(b.maxKm), multiplier: Number(b.multiplier) || 1.5 }))
         .sort((a, b) => a.maxKm - b.maxKm);
 
-      const lastInf = list.find(b => b.maxKm === null || b.maxKm === '' || isNaN(parseFloat(b.maxKm)));
-      const infMult = lastInf ? (parseFloat(lastInf.multiplier) || 1.50) : 1.50;
-      return [...finite, { maxKm: null, multiplier: infMult }];
+      const unlimited = barems.find(b => b.maxKm === null);
+      finite.push({
+        maxKm: null,
+        multiplier: unlimited && !isNaN(Number(unlimited.multiplier)) ? Number(unlimited.multiplier) : 1.5
+      });
+      return finite;
     }
 
     function loadSettings() {
@@ -613,836 +674,414 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          const merged = { ...DEFAULT_SETTINGS, ...parsed };
-          merged.barems = normalizeBarems(parsed.barems);
-          if (!merged.googleApiKey && DEFAULT_SETTINGS.googleApiKey) {
-            merged.googleApiKey = DEFAULT_SETTINGS.googleApiKey;
-          }
-          if (!merged.sheetApiUrl && DEFAULT_SETTINGS.sheetApiUrl) {
-            merged.sheetApiUrl = DEFAULT_SETTINGS.sheetApiUrl;
-          }
-          return merged;
+          return {
+            ...DEFAULT_SETTINGS,
+            ...parsed,
+            barems: normalizeBarems(parsed.barems)
+          };
         }
       } catch (e) {}
       return JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
     }
 
-    async function sha256(message) {
-      const msgBuffer = new TextEncoder().encode(message);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-    }
-
-    // URL'de ?yonetici=1 varsa sağ üstteki Yönetici butonunu göster
-    function checkAdminUrlVisibility() {
-      const params = new URLSearchParams(window.location.search);
-      const wrap = document.getElementById('adminTriggerWrap');
-      if (params.get('yonetici') === '1') {
-        wrap.classList.remove('hidden');
-        wrap.classList.add('flex');
-      } else {
-        wrap.classList.add('hidden');
-        wrap.classList.remove('flex');
-      }
-    }
-
-    // Google E-Tablo Web App URL tanımlıysa merkezi katsayıları ve mazot fiyatını çek
-    async function syncFromCentralSheet() {
-      if (!appSettings.sheetApiUrl) return;
-      try {
-        const res = await fetch(appSettings.sheetApiUrl);
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data && typeof data === 'object') {
-          if (Array.isArray(data.barems) && data.barems.length > 0) {
-            appSettings.barems = normalizeBarems(data.barems);
-          }
-          if (typeof data.dieselPrice === 'number' && data.dieselPrice > 0) {
-            appSettings.dieselPrice = data.dieselPrice;
-          }
-          if (typeof data.fuelRatio === 'number' && data.fuelRatio > 0) {
-            appSettings.fuelRatio = data.fuelRatio;
-          }
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(appSettings));
-          renderRouteAlternatives();
-          calculatePrice();
-        }
-      } catch (e) {}
-    }
-
-    // Opet Resmi API + Açık JSON Servisleri + Doviz.com Yedek Zinciri ile Ankara Motorin Fiyatını Çek
-    async function fetchLiveFuelPrice(manualTrigger = false) {
-      const btn = document.getElementById('refreshFuelBtn');
-      const statusEl = document.getElementById('fuelSyncStatus');
-      const liveBadgeText = document.getElementById('liveFuelBadgeText');
-      const liveDateText = document.getElementById('liveFuelDateText');
-      if (btn) btn.textContent = 'Çekiliyor...';
-
-      const isValidPrice = (val) => typeof val === 'number' && !isNaN(val) && val >= 35 && val <= 250;
-
-      // Opet JSON yanıtından Motorin (UltraForce / EcoForce) fiyatını ayıkla
-      const parseOpetJson = (data) => {
-        if (!data) return null;
-        const list = Array.isArray(data) ? data : (data.prices || data.result || []);
-        for (const item of list) {
-          const products = item.prices || [item];
-          for (const p of products) {
-            const name = String(p.productName || p.name || p.fuelType || '').toLowerCase();
-            if (name.includes('motorin') || name.includes('diesel') || name.includes('mazot')) {
-              const raw = p.amount ?? p.price ?? p.value;
-              const num = parseFloat(String(raw).replace(',', '.'));
-              if (isValidPrice(num)) return num;
-            }
-          }
-        }
-        return null;
-      };
-
-      // Doviz.com HTML tablosundan Opet Ankara Motorin sütununu ayıkla
-      const extractOpetAnkaraMotorin = (htmlStr) => {
-        if (!htmlStr) return null;
-        try {
-          // 1. Önce düz metin / Jina Reader tablo satırlarından Opet satırını ara
-          const lines = htmlStr.split('\n');
-          for (const line of lines) {
-            if (/opet/i.test(line)) {
-              const prices = line.match(/[3-9][0-9][.,][0-9]{2}/g);
-              if (prices && prices.length > 0) {
-                // Genellikle 1. sütun Benzin, 2. sütun Motorin olur
-                const targetRaw = prices.length >= 2 ? prices[1] : prices[0];
-                const val = parseFloat(targetRaw.replace(',', '.'));
-                if (isValidPrice(val)) return val;
-              }
-            }
-          }
-
-          // 2. HTML DOM tablo satırlarından Opet satırını ara
-          const doc = new DOMParser().parseFromString(htmlStr, 'text/html');
-          const rows = Array.from(doc.querySelectorAll('tr'));
-          for (const row of rows) {
-            const rowText = row.textContent.replace(/\s+/g, ' ').trim();
-            if (/opet/i.test(rowText)) {
-              const prices = rowText.match(/[3-9][0-9][.,][0-9]{2}/g);
-              if (prices && prices.length > 0) {
-                const targetRaw = prices.length >= 2 ? prices[1] : prices[0];
-                const val = parseFloat(targetRaw.replace(',', '.'));
-                if (isValidPrice(val)) return val;
-              }
-            }
-          }
-        } catch (e) {}
-        return null;
-      };
-
-      const targetSiteUrl = 'https://guncelakaryakitfiyatlari.com/ankara-akaryakit-fiyatlari/';
-      const dovizUrl = 'https://www.doviz.com/akaryakit-fiyatlari/ankara';
-
-      const sources = [
-        // Kaynak 1: Jina AI Reader üzerinden guncelakaryakitfiyatlari.com (Tam CORS açık, Cloudflare geçer)
-        async () => {
-          const res = await fetch('https://r.jina.ai/' + targetSiteUrl);
-          if (!res.ok) return null;
-          return extractOpetAnkaraMotorin(await res.text());
-        },
-        // Kaynak 2: Jina AI Reader üzerinden doviz.com Ankara Opet tablosu
-        async () => {
-          const res = await fetch('https://r.jina.ai/' + dovizUrl);
-          if (!res.ok) return null;
-          return extractOpetAnkaraMotorin(await res.text());
-        },
-        // Kaynak 3: CorsProxy.io üzerinden guncelakaryakitfiyatlari.com
-        async () => {
-          const res = await fetch('https://corsproxy.io/?' + encodeURIComponent(targetSiteUrl));
-          if (!res.ok) return null;
-          return extractOpetAnkaraMotorin(await res.text());
-        },
-        // Kaynak 4: CorsProxy.io üzerinden doviz.com Ankara
-        async () => {
-          const res = await fetch('https://corsproxy.io/?' + encodeURIComponent(dovizUrl));
-          if (!res.ok) return null;
-          return extractOpetAnkaraMotorin(await res.text());
-        }
-      ];
-
-      let fetchedPrice = null;
-      for (const fetcher of sources) {
-        try {
-          const price = await Promise.race([
-            fetcher(),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 7000))
-          ]);
-          if (isValidPrice(price)) {
-            fetchedPrice = price;
-            break;
-          }
-        } catch (e) {}
-      }
-
-      if (btn) btn.textContent = 'Pompadan Çek';
-
-      const todayStr = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-      const timeStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-
-      if (fetchedPrice) {
-        appSettings.dieselPrice = fetchedPrice;
-        lastFuelSyncText = `Güncel Motorin Pompa (${todayStr} ${timeStr})`;
-        if (statusEl) statusEl.textContent = lastFuelSyncText;
-        if (liveBadgeText) liveBadgeText.textContent = 'Güncel Pompa Fiyatı Bazlı';
-        if (liveDateText) liveDateText.textContent = todayStr;
-
-        const adminInput = document.getElementById('adminDieselPrice');
-        if (adminInput) adminInput.value = fetchedPrice.toFixed(2);
-
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(appSettings));
-        } catch (e) {}
-
-        renderRouteAlternatives();
-        calculatePrice();
-        if (manualTrigger) {
-          showToast(`Güncel Motorin pompa fiyatı güncellendi: ${fetchedPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺/lt`);
-        }
-      } else {
-        lastFuelSyncText = 'Güncel kayıtlı pompa fiyatı aktif';
-        if (statusEl) statusEl.textContent = lastFuelSyncText;
-        if (liveBadgeText) liveBadgeText.textContent = 'Güncel Pompa Fiyatı Bazlı';
-        if (liveDateText) liveDateText.textContent = todayStr;
-        if (manualTrigger) {
-          showToast('Canlı pompa servisine geçici ulaşılamadı, kayıtlı güncel fiyat aktif.');
-        }
-      }
-    }
-
-    function openAdminModal() {
-      if (!isAdminAuthenticated) {
-        document.getElementById('adminLoginPass').value = '';
-        document.getElementById('adminLoginError').classList.add('hidden');
-        document.getElementById('adminLoginModal').classList.remove('hidden');
-        setTimeout(() => document.getElementById('adminLoginPass').focus(), 50);
-        return;
-      }
-
-      draftBarems = JSON.parse(JSON.stringify(appSettings.barems));
-      renderAdminBarems();
-
-      document.getElementById('adminDieselPrice').value = appSettings.dieselPrice;
-      document.getElementById('adminFuelRatio').value = appSettings.fuelRatio;
-      const fuelStatusEl = document.getElementById('fuelSyncStatus');
-      if (fuelStatusEl) fuelStatusEl.textContent = lastFuelSyncText;
-      document.getElementById('adminSheetUrl').value = appSettings.sheetApiUrl || '';
-      document.getElementById('adminGoogleApiKey').value = appSettings.googleApiKey || '';
-      document.getElementById('adminNewPassword').value = '';
-      document.getElementById('currentOriginPattern').textContent = window.location.origin + '/*';
-      document.getElementById('adminModal').classList.remove('hidden');
-    }
-
-    function renderAdminBarems() {
-      const container = document.getElementById('adminBaremList');
-      if (!container) return;
-      container.innerHTML = '';
-
-      draftBarems.forEach((item, index) => {
-        const prevMax = index === 0 ? 0 : (draftBarems[index - 1].maxKm || 0);
-        const isLastUnlimited = item.maxKm === null;
-
-        const row = document.createElement('div');
-        row.className = 'grid grid-cols-12 gap-2 items-center bg-white border border-slate-200/80 rounded-lg p-2';
-        row.innerHTML = `
-          <div class="col-span-4">
-            <span class="block w-full px-2.5 py-1.5 text-xs font-semibold text-slate-500 bg-slate-100 rounded-md">${prevMax} km</span>
-          </div>
-          <div class="col-span-4">
-            ${isLastUnlimited
-              ? `<span class="block w-full px-2.5 py-1.5 text-xs font-bold text-navy-900 bg-slate-100 rounded-md text-center">Sınırsız (+)</span>`
-              : `<input type="number" step="1" min="${prevMax + 1}" value="${item.maxKm}" onchange="updateDraftBaremMax(${index}, this.value)" class="w-full px-2.5 py-1.5 text-xs font-bold text-navy-900 border border-slate-300 rounded-md focus:outline-none focus:border-navy-900" />`
-            }
-          </div>
-          <div class="col-span-3">
-            <input type="number" step="0.01" min="0" value="${item.multiplier}" onchange="updateDraftBaremMult(${index}, this.value)" class="w-full px-2.5 py-1.5 text-xs font-bold text-emerald-700 border border-slate-300 rounded-md focus:outline-none focus:border-navy-900" />
-          </div>
-          <div class="col-span-1 flex justify-center">
-            ${!isLastUnlimited && draftBarems.length > 2
-              ? `<button type="button" onclick="removeBaremTier(${index})" title="Baremi Sil" class="p-1 text-slate-400 hover:text-rose-600 transition">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                </button>`
-              : `<span class="text-[10px] text-slate-300">-</span>`
-            }
-          </div>
-        `;
-        container.appendChild(row);
-      });
-    }
-
-    function updateDraftBaremMax(index, val) {
-      const num = parseFloat(val);
-      if (!isNaN(num) && num > 0) {
-        draftBarems[index].maxKm = num;
-        draftBarems = normalizeBarems(draftBarems);
-        renderAdminBarems();
-      }
-    }
-
-    function updateDraftBaremMult(index, val) {
-      const num = parseFloat(val);
-      if (!isNaN(num) && num >= 0) {
-        draftBarems[index].multiplier = num;
-      }
-    }
-
-    function addBaremTier() {
-      const finiteCount = draftBarems.filter(b => b.maxKm !== null).length;
-      const lastFiniteMax = finiteCount > 0 ? draftBarems[finiteCount - 1].maxKm : 600;
-      const newMax = lastFiniteMax + 500;
-      const unlimitedItem = draftBarems[draftBarems.length - 1];
-
-      draftBarems.splice(draftBarems.length - 1, 0, {
-        maxKm: newMax,
-        multiplier: unlimitedItem ? unlimitedItem.multiplier : 1.50
-      });
-      draftBarems = normalizeBarems(draftBarems);
-      renderAdminBarems();
-    }
-
-    function removeBaremTier(index) {
-      if (draftBarems.length <= 2) return;
-      draftBarems.splice(index, 1);
-      draftBarems = normalizeBarems(draftBarems);
-      renderAdminBarems();
-    }
-
-    function closeAdminLoginModal() {
-      document.getElementById('adminLoginModal').classList.add('hidden');
-    }
-
-    async function verifyAdminPassword(e) {
-      e.preventDefault();
-      const inputVal = document.getElementById('adminLoginPass').value;
-      const enteredHash = await sha256(inputVal);
-      if (enteredHash === appSettings.adminPassHash) {
-        isAdminAuthenticated = true;
-        closeAdminLoginModal();
-        openAdminModal();
-      } else {
-        document.getElementById('adminLoginError').classList.remove('hidden');
-      }
-    }
-
-    function lockAdminSession() {
-      isAdminAuthenticated = false;
-      closeAdminModal();
-      showToast('Yönetici oturumu kilitlendi.');
-    }
-
-    function copyCurrentOrigin() {
-      const pattern = window.location.origin + '/*';
-      const ta = document.createElement('textarea');
-      ta.value = pattern;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      showToast('İzinli URL kopyalandı: ' + pattern);
-    }
-
-    function closeAdminModal() {
-      document.getElementById('adminModal').classList.add('hidden');
-    }
-
-    async function saveAdminSettings() {
-      const dieselPrice = parseFloat(document.getElementById('adminDieselPrice').value);
-      const fuelRatio = parseFloat(document.getElementById('adminFuelRatio').value);
-      const sheetApiUrl = document.getElementById('adminSheetUrl').value.trim();
-      const newApiKey = document.getElementById('adminGoogleApiKey').value.trim();
-      const newPass = document.getElementById('adminNewPassword').value.trim();
-
-      if (isNaN(dieselPrice) || dieselPrice < 0 || isNaN(fuelRatio) || fuelRatio < 0) {
-        showToast('Lütfen geçerli sayısal değerler girin.');
-        return;
-      }
-
-      const keyChanged = newApiKey !== (appSettings.googleApiKey || '');
-      let passHash = appSettings.adminPassHash;
-      if (newPass.length > 0) {
-        if (newPass.length < 4) {
-          showToast('Yeni şifre en az 4 karakter olmalıdır.');
-          return;
-        }
-        passHash = await sha256(newPass);
-      }
-
-      appSettings = {
-        barems: normalizeBarems(draftBarems),
-        dieselPrice,
-        autoFetchFuel: true,
-        fuelRatio,
-        sheetApiUrl,
-        googleApiKey: newApiKey,
-        adminPassHash: passHash
-      };
-
+    function persistSettings() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appSettings));
       } catch (e) {}
-
-      closeAdminModal();
-      renderRouteAlternatives();
-      calculatePrice();
-
-      if (sheetApiUrl) {
-        await syncFromCentralSheet();
-      }
-
-      if (keyChanged) {
-        showToast('Ayarlar ve API anahtarı kaydedildi. Harita yenileniyor...');
-        setTimeout(() => window.location.reload(), 900);
-      } else {
-        showToast('Barem ve yönetici ayarları başarıyla kaydedildi.');
-      }
-    }
-
-    function resetAdminDefaults() {
-      draftBarems = JSON.parse(JSON.stringify(DEFAULT_BAREMS));
-      renderAdminBarems();
-      document.getElementById('adminDieselPrice').value = DEFAULT_SETTINGS.dieselPrice;
-      document.getElementById('adminFuelRatio').value = DEFAULT_SETTINGS.fuelRatio;
-      showToast('Varsayılan değerler yüklendi. Kaydetmek için "Kaydet ve Uygula"ya basın.');
     }
 
     // =========================================================================
-    // 2. TÜRKİYE 81 İL + SANAYİ / LOJİSTİK / FİRMA MERKEZLERİ VERİTABANI
+    // 2. UYGULAMA BAŞLATMA (initApp)
     // =========================================================================
-    const CITIES_81 = [
-      { name: "Adana", lat: 37.0000, lng: 35.3213 }, { name: "Adıyaman", lat: 37.7648, lng: 38.2786 },
-      { name: "Afyonkarahisar", lat: 38.7507, lng: 30.5567 }, { name: "Ağrı", lat: 39.7191, lng: 43.0503 },
-      { name: "Aksaray", lat: 38.3687, lng: 34.0370 }, { name: "Amasya", lat: 40.6499, lng: 35.8353 },
-      { name: "Ankara", lat: 39.9334, lng: 32.8597 }, { name: "Antalya", lat: 36.8969, lng: 30.7133 },
-      { name: "Ardahan", lat: 41.1105, lng: 42.7022 }, { name: "Artvin", lat: 41.1828, lng: 41.8183 },
-      { name: "Aydın", lat: 37.8560, lng: 27.8416 }, { name: "Balıkesir", lat: 39.6484, lng: 27.8826 },
-      { name: "Bartın", lat: 41.6344, lng: 32.3375 }, { name: "Batman", lat: 37.8812, lng: 41.1351 },
-      { name: "Bayburt", lat: 40.2552, lng: 40.2249 }, { name: "Bilecik", lat: 40.1451, lng: 29.9799 },
-      { name: "Bingöl", lat: 38.8854, lng: 40.4983 }, { name: "Bitlis", lat: 38.4006, lng: 42.1095 },
-      { name: "Bolu", lat: 40.7392, lng: 31.6089 }, { name: "Burdur", lat: 37.7203, lng: 30.2908 },
-      { name: "Bursa", lat: 40.1885, lng: 29.0610 }, { name: "Çanakkale", lat: 40.1553, lng: 26.4142 },
-      { name: "Çankırı", lat: 40.6013, lng: 33.6134 }, { name: "Çorum", lat: 40.5506, lng: 34.9556 },
-      { name: "Denizli", lat: 37.7765, lng: 29.0864 }, { name: "Diyarbakır", lat: 37.9144, lng: 40.2306 },
-      { name: "Düzce", lat: 40.8438, lng: 31.1565 }, { name: "Edirne", lat: 41.6771, lng: 26.5557 },
-      { name: "Elazığ", lat: 38.6810, lng: 39.2264 }, { name: "Erzincan", lat: 39.7500, lng: 39.5000 },
-      { name: "Erzurum", lat: 39.9000, lng: 41.2700 }, { name: "Eskişehir", lat: 39.7767, lng: 30.5206 },
-      { name: "Gaziantep", lat: 37.0662, lng: 37.3833 }, { name: "Giresun", lat: 40.9128, lng: 38.3895 },
-      { name: "Gümüşhane", lat: 40.4603, lng: 39.4814 }, { name: "Hakkari", lat: 37.5833, lng: 43.7333 },
-      { name: "Hatay", lat: 36.4018, lng: 36.3498 }, { name: "Iğdır", lat: 39.9167, lng: 44.0333 },
-      { name: "Isparta", lat: 37.7648, lng: 30.5566 }, { name: "İstanbul", lat: 41.0082, lng: 28.9784 },
-      { name: "İzmir", lat: 38.4237, lng: 27.1428 }, { name: "Kahramanmaraş", lat: 37.5858, lng: 36.9371 },
-      { name: "Karabük", lat: 41.2061, lng: 32.6204 }, { name: "Karaman", lat: 37.1759, lng: 33.2287 },
-      { name: "Kars", lat: 40.6167, lng: 43.1000 }, { name: "Kastamonu", lat: 41.3887, lng: 33.7827 },
-      { name: "Kayseri", lat: 38.7312, lng: 35.4787 }, { name: "Kırıkkale", lat: 39.8468, lng: 33.5153 },
-      { name: "Kırklareli", lat: 41.7333, lng: 27.2167 }, { name: "Kırşehir", lat: 39.1425, lng: 34.1709 },
-      { name: "Kilis", lat: 36.7184, lng: 37.1212 }, { name: "Kocaeli", lat: 40.8533, lng: 29.8815 },
-      { name: "Konya", lat: 37.8667, lng: 32.4833 }, { name: "Kütahya", lat: 39.4167, lng: 29.9833 },
-      { name: "Malatya", lat: 38.3552, lng: 38.3095 }, { name: "Manisa", lat: 38.6191, lng: 27.4289 },
-      { name: "Mardin", lat: 37.3212, lng: 40.7245 }, { name: "Mersin", lat: 36.8000, lng: 34.6333 },
-      { name: "Muğla", lat: 37.2153, lng: 28.3636 }, { name: "Muş", lat: 38.9462, lng: 41.7539 },
-      { name: "Nevşehir", lat: 38.6244, lng: 34.7239 }, { name: "Niğde", lat: 37.9667, lng: 34.6833 },
-      { name: "Ordu", lat: 40.9839, lng: 37.8764 }, { name: "Osmaniye", lat: 37.0742, lng: 36.2478 },
-      { name: "Rize", lat: 41.0201, lng: 40.5234 }, { name: "Sakarya", lat: 40.7569, lng: 30.3783 },
-      { name: "Samsun", lat: 41.2867, lng: 36.3300 }, { name: "Siirt", lat: 37.9333, lng: 41.9500 },
-      { name: "Sinop", lat: 42.0231, lng: 35.1531 }, { name: "Sivas", lat: 39.7477, lng: 37.0179 },
-      { name: "Şanlıurfa", lat: 37.1591, lng: 38.7969 }, { name: "Şırnak", lat: 37.5164, lng: 42.4611 },
-      { name: "Tekirdağ", lat: 40.9833, lng: 27.5167 }, { name: "Tokat", lat: 40.3167, lng: 36.5500 },
-      { name: "Trabzon", lat: 41.0015, lng: 39.7178 }, { name: "Tunceli", lat: 39.1079, lng: 39.5401 },
-      { name: "Uşak", lat: 38.6823, lng: 29.4082 }, { name: "Van", lat: 38.4891, lng: 43.4089 },
-      { name: "Yalova", lat: 40.6500, lng: 29.2667 }, { name: "Yozgat", lat: 39.8181, lng: 34.8147 },
-      { name: "Zonguldak", lat: 41.4564, lng: 31.7987 }
-    ];
-
-    const LOGISTICS_HUBS = [
-      { name: "Gebze Organize Sanayi Bölgesi (GOSB)", sub: "Gebze, Kocaeli", lat: 40.8492, lng: 29.4294 },
-      { name: "Dilovası İMES OSB", sub: "Dilovası, Kocaeli", lat: 40.7931, lng: 29.5467 },
-      { name: "Tuzla Deri ve Endüstri OSB", sub: "Tuzla, İstanbul", lat: 40.8698, lng: 29.3736 },
-      { name: "İkitelli Organize Sanayi Bölgesi", sub: "Başakşehir, İstanbul", lat: 41.0736, lng: 28.7997 },
-      { name: "Hadımköy Sanayi Bölgesi", sub: "Arnavutköy, İstanbul", lat: 41.1444, lng: 28.6228 },
-      { name: "Çerkezköy Organize Sanayi Bölgesi", sub: "Çerkezköy, Tekirdağ", lat: 41.3106, lng: 27.9772 },
-      { name: "OSTİM Organize Sanayi Bölgesi", sub: "Yenimahalle, Ankara", lat: 39.9692, lng: 32.7475 },
-      { name: "İvedik Organize Sanayi Bölgesi", sub: "Yenimahalle, Ankara", lat: 39.9881, lng: 32.7408 },
-      { name: "Sincan 1. Organize Sanayi Bölgesi", sub: "Sincan, Ankara", lat: 39.9806, lng: 32.5561 },
-      { name: "Kemalpaşa Organize Sanayi Bölgesi", sub: "Kemalpaşa, İzmir", lat: 38.4419, lng: 27.3672 },
-      { name: "Aliağa Organize Sanayi Bölgesi", sub: "Aliağa, İzmir", lat: 38.7758, lng: 26.9889 },
-      { name: "Bursa Nilüfer Organize Sanayi (NOSAB)", sub: "Nilüfer, Bursa", lat: 40.2336, lng: 28.9419 },
-      { name: "İnegöl Organize Sanayi Bölgesi", sub: "İnegöl, Bursa", lat: 40.0981, lng: 29.4883 },
-      { name: "Manisa Organize Sanayi Bölgesi", sub: "Yunusemre, Manisa", lat: 38.6258, lng: 27.3489 },
-      { name: "Kayseri Organize Sanayi Bölgesi", sub: "Melikgazi, Kayseri", lat: 38.7192, lng: 35.3742 },
-      { name: "Gaziantep Başpınar Organize Sanayi", sub: "Şehitkamil, Gaziantep", lat: 37.1636, lng: 37.3758 },
-      { name: "Adana Hacı Sabancı OSB", sub: "Sarıçam, Adana", lat: 37.0189, lng: 35.5347 },
-      { name: "Mersin Serbest Bölge & Liman", sub: "Akdeniz, Mersin", lat: 36.8053, lng: 34.6514 },
-      { name: "Konya Organize Sanayi Bölgesi", sub: "Selçuklu, Konya", lat: 37.9869, lng: 32.6075 },
-      { name: "Samsun Tekkeköy Organize Sanayi", sub: "Tekkeköy, Samsun", lat: 41.2244, lng: 36.4536 }
-    ];
-
-    // =========================================================================
-    // 3. UYGULAMA DURUMU (STATE) & HARİTA DEĞİŞKENLERİ
-    // =========================================================================
-    let startPoint = { name: "Ankara", lat: 39.9334, lng: 32.8597 };
-    let endPoint = { name: "Samsun", lat: 41.2867, lng: 36.3300 };
-    let currentDistanceKm = 0;
-    let pickTarget = 'start';
-
-    let availableRoutes = [];
-    let selectedRouteIndex = 0;
-
-    let mapEngine = 'leaflet';
-    let leafletMap = null;
-    let leafletStartMarker = null;
-    let leafletEndMarker = null;
-    let leafletRouteLayers = [];
-
-    let gMap = null;
-    let gStartMarker = null;
-    let gEndMarker = null;
-    let gRoutePolylines = [];
-
-    // =========================================================================
-    // 4. BAŞLATMA: GOOGLE MAPS VEYA LEAFLET SEÇİMİ
-    // =========================================================================
-    function initApp() {
+    async function initApp() {
       checkAdminUrlVisibility();
-      syncFromCentralSheet();
-      if (appSettings.autoFetchFuel !== false) {
-        fetchLiveFuelPrice(false);
-      }
+      updateFuelDateBadge();
 
       document.getElementById('startInput').value = startPoint.name;
       document.getElementById('endInput').value = endPoint.name;
 
-      window.gm_authFailure = function() {
-        showToast('Google Maps API yetkilendirme hatası (Referer/API kısıtlaması). Yedek haritaya geçildi.');
-        if (mapEngine !== 'leaflet') {
-          mapEngine = 'leaflet';
-          const mapEl = document.getElementById('map');
-          mapEl.innerHTML = '';
-          initLeafletMap();
-          setupFallbackAutocomplete('startInput', 'startSuggestions', 'start');
-          setupFallbackAutocomplete('endInput', 'endSuggestions', 'end');
-          calculateRoute();
-        }
-      };
+      setupSearchInputs();
+      initLeafletMap();
 
-      if (appSettings.googleApiKey && appSettings.googleApiKey.length > 10) {
-        loadGoogleMapsScript(appSettings.googleApiKey);
-      } else {
-        initLeafletMap();
-        setupFallbackAutocomplete('startInput', 'startSuggestions', 'start');
-        setupFallbackAutocomplete('endInput', 'endSuggestions', 'end');
-        calculateRoute();
+      if (appSettings.googleApiKey && appSettings.googleApiKey.trim().length > 10) {
+        loadGoogleMapsScript(appSettings.googleApiKey.trim());
+      }
+
+      // İlk rotayı hesapla
+      await calculateRoute();
+
+      // Merkezi E-Tablo varsa çek, ardından canlı motorin pompa fiyatını güncelle
+      await syncFromCentralSheet();
+      fetchLiveFuelPrice(false);
+    }
+
+    function checkAdminUrlVisibility() {
+      const params = new URLSearchParams(window.location.search);
+      const isAdminParam = params.get('yonetici') === '1' || params.get('admin') === '1';
+      const wrap = document.getElementById('adminTriggerWrap');
+      if (isAdminParam) {
+        wrap.classList.remove('hidden');
+        wrap.classList.add('flex');
       }
     }
 
-    function loadGoogleMapsScript(apiKey) {
-      window.onGoogleMapsReady = function() {
-        try {
-          mapEngine = 'google';
-          initGoogleMap();
-          setupGooglePlacesAutocomplete('startInput', 'startSuggestions', 'start');
-          setupGooglePlacesAutocomplete('endInput', 'endSuggestions', 'end');
-          calculateRoute();
-        } catch (err) {
-          initLeafletMap();
-          setupFallbackAutocomplete('startInput', 'startSuggestions', 'start');
-          setupFallbackAutocomplete('endInput', 'endSuggestions', 'end');
-          calculateRoute();
-        }
-      };
-
-      const script = document.createElement('script');
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places,geometry&language=tr&region=TR&callback=onGoogleMapsReady`;
-      script.async = true;
-      script.defer = true;
-      script.onerror = function() {
-        initLeafletMap();
-        setupFallbackAutocomplete('startInput', 'startSuggestions', 'start');
-        setupFallbackAutocomplete('endInput', 'endSuggestions', 'end');
-        calculateRoute();
-      };
-      document.head.appendChild(script);
+    function toggleMobileCardCollapse() {
+      const body = document.getElementById('mobileCardBody');
+      const icon = document.getElementById('mobileCollapseIcon');
+      const isHidden = body.classList.contains('hidden');
+      if (isHidden) {
+        body.classList.remove('hidden');
+        icon.style.transform = 'rotate(0deg)';
+      } else {
+        body.classList.add('hidden');
+        icon.style.transform = 'rotate(180deg)';
+      }
+      setTimeout(() => drawAllRoutesOnMap(), 120);
     }
 
     // =========================================================================
-    // 5. GOOGLE MAPS HARİTA & PLACES API (NEW) FİRMA ARAMA
-    // =========================================================================
-    function initGoogleMap() {
-      gMap = new google.maps.Map(document.getElementById('map'), {
-        center: { lat: 39.2, lng: 35.2 },
-        zoom: 6,
-        mapTypeControl: false,
-        streetViewControl: false,
-        fullscreenControl: false,
-        zoomControlOptions: { position: google.maps.ControlPosition.RIGHT_BOTTOM }
-      });
-
-      gStartMarker = new google.maps.Marker({
-        map: gMap,
-        position: { lat: startPoint.lat, lng: startPoint.lng },
-        draggable: true,
-        label: { text: 'A', color: '#ffffff', fontWeight: 'bold' },
-        icon: {
-          path: google.maps.SymbolPath.CIRCLE,
-          scale: 12,
-          fillColor: '#059669',
-          fillOpacity: 1,
-          strokeColor: '#ffffff',
-          strokeWeight: 3
-        }
-      });
-
-      gEndMarker = new google.maps.Marker({
-        map: gMap,
-        position: { lat: endPoint.lat, lng: endPoint.lng },
-        draggable: true,
-        label: { text: 'B', color: '#ffffff', fontWeight: 'bold' },
-        icon: {
-          path: google.maps.SymbolPath.CIRCLE,
-          scale: 12,
-          fillColor: '#0A192F',
-          fillOpacity: 1,
-          strokeColor: '#ffffff',
-          strokeWeight: 3
-        }
-      });
-
-      gStartMarker.addListener('dragend', () => {
-        const pos = gStartMarker.getPosition();
-        setPointByCoords('start', pos.lat(), pos.lng());
-      });
-
-      gEndMarker.addListener('dragend', () => {
-        const pos = gEndMarker.getPosition();
-        setPointByCoords('end', pos.lat(), pos.lng());
-      });
-
-      gMap.addListener('click', (e) => {
-        setPointByCoords(pickTarget, e.latLng.lat(), e.latLng.lng());
-        togglePickMode();
-      });
-    }
-
-    function setupGooglePlacesAutocomplete(inputId, listId, type) {
-      const inputEl = document.getElementById(inputId);
-      const listEl = document.getElementById(listId);
-      let debounceTimer = null;
-
-      inputEl.addEventListener('focus', () => setPickTarget(type));
-
-      inputEl.addEventListener('input', () => {
-        clearTimeout(debounceTimer);
-        const query = inputEl.value.trim();
-        if (query.length < 2) {
-          listEl.classList.add('hidden');
-          return;
-        }
-        debounceTimer = setTimeout(async () => {
-          let items = [];
-          try {
-            if (google.maps.places && google.maps.places.AutocompleteSuggestion) {
-              const { suggestions } = await google.maps.places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
-                input: query,
-                includedRegionCodes: ['tr'],
-                language: 'tr'
-              });
-              if (suggestions && suggestions.length > 0) {
-                items = suggestions.map(s => ({
-                  source: 'google_new',
-                  prediction: s.placePrediction,
-                  name: s.placePrediction.mainText ? s.placePrediction.mainText.text : s.placePrediction.text.text,
-                  sub: s.placePrediction.secondaryText ? s.placePrediction.secondaryText.text : 'Google Haritalar'
-                }));
-              }
-            }
-          } catch (err) {}
-
-          const localMatches = getLocalMatches(query);
-          const merged = [...items, ...localMatches].slice(0, 8);
-          renderSuggestionsList(merged, listEl, inputEl, type);
-        }, 250);
-      });
-
-      document.addEventListener('click', (e) => {
-        if (!inputEl.contains(e.target) && !listEl.contains(e.target)) {
-          listEl.classList.add('hidden');
-        }
-      });
-    }
-
-    // =========================================================================
-    // 6. LEAFLET (OPENSTREETMAP) HARİTA MOTORU
+    // 3. HARİTA MOTORLARI (LEAFLET & GOOGLE MAPS)
     // =========================================================================
     function initLeafletMap() {
-      leafletMap = L.map('map', { zoomControl: true }).setView([39.2, 35.2], 6);
+      mapEngine = 'leaflet';
+      leafletMap = L.map('map', {
+        zoomControl: true,
+        attributionControl: true
+      }).setView([39.2, 35.2], 6);
 
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap',
-        maxZoom: 19
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+        attribution: '&copy; OpenStreetMap'
       }).addTo(leafletMap);
 
-      const startIcon = L.divIcon({ className: '', html: '<div class="custom-marker marker-start">A</div>', iconSize: [32, 32], iconAnchor: [16, 16] });
-      const endIcon = L.divIcon({ className: '', html: '<div class="custom-marker marker-end">B</div>', iconSize: [32, 32], iconAnchor: [16, 16] });
+      const startIcon = L.divIcon({
+        className: '',
+        html: '<div class="custom-marker marker-start">A</div>',
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+
+      const endIcon = L.divIcon({
+        className: '',
+        html: '<div class="custom-marker marker-end">B</div>',
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
 
       leafletStartMarker = L.marker([startPoint.lat, startPoint.lng], { icon: startIcon, draggable: true }).addTo(leafletMap);
       leafletEndMarker = L.marker([endPoint.lat, endPoint.lng], { icon: endIcon, draggable: true }).addTo(leafletMap);
 
-      leafletStartMarker.on('dragend', (e) => {
+      leafletStartMarker.on('dragend', async (e) => {
         const pos = e.target.getLatLng();
-        setPointByCoords('start', pos.lat, pos.lng);
+        const label = await reverseGeocodeName(pos.lat, pos.lng);
+        setLocation('start', { name: label, lat: pos.lat, lng: pos.lng }, false);
       });
 
-      leafletEndMarker.on('dragend', (e) => {
+      leafletEndMarker.on('dragend', async (e) => {
         const pos = e.target.getLatLng();
-        setPointByCoords('end', pos.lat, pos.lng);
+        const label = await reverseGeocodeName(pos.lat, pos.lng);
+        setLocation('end', { name: label, lat: pos.lat, lng: pos.lng }, false);
       });
 
-      leafletMap.on('click', (e) => {
-        setPointByCoords(pickTarget, e.latlng.lat, e.latlng.lng);
-        togglePickMode();
+      leafletMap.on('click', async (e) => {
+        const { lat, lng } = e.latlng;
+        const label = await reverseGeocodeName(lat, lng);
+        if (pickMode === 'start') {
+          setLocation('start', { name: label, lat, lng }, false);
+          activatePinPick('end');
+        } else {
+          setLocation('end', { name: label, lat, lng }, false);
+          activatePinPick('start');
+        }
       });
     }
 
-    function getLocalMatches(query) {
-      const q = query.toLocaleLowerCase('tr-TR');
-      const hubMatches = LOGISTICS_HUBS
-        .filter(h => h.name.toLocaleLowerCase('tr-TR').includes(q) || h.sub.toLocaleLowerCase('tr-TR').includes(q))
-        .map(h => ({ source: 'local', name: h.name, sub: h.sub, lat: h.lat, lng: h.lng }));
+    function loadGoogleMapsScript(apiKey) {
+      if (window.google && window.google.maps) {
+        initGoogleMap();
+        return;
+      }
+      window.gm_authFailure = function () {
+        showToast('Google Maps API anahtarı yetki/alan adı hatası verdi, yedek harita aktif.');
+      };
+      const existing = document.getElementById('gmapsScript');
+      if (existing) existing.remove();
 
-      const cityMatches = CITIES_81
-        .filter(c => c.name.toLocaleLowerCase('tr-TR').includes(q))
-        .map(c => ({ source: 'local', name: c.name, sub: 'İl Merkezi, Türkiye', lat: c.lat, lng: c.lng }));
-
-      return [...hubMatches, ...cityMatches];
+      const script = document.createElement('script');
+      script.id = 'gmapsScript';
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places,geometry&language=tr&region=TR&callback=initGoogleMap`;
+      script.async = true;
+      script.defer = true;
+      script.onerror = () => {
+        showToast('Google Haritalar yüklenemedi, yedek harita kullanılıyor.');
+      };
+      document.head.appendChild(script);
     }
 
-    function setupFallbackAutocomplete(inputId, listId, type) {
-      const inputEl = document.getElementById(inputId);
-      const listEl = document.getElementById(listId);
+    window.initGoogleMap = function () {
+      try {
+        if (leafletMap) {
+          leafletMap.remove();
+          leafletMap = null;
+        }
+        mapEngine = 'google';
+        const mapEl = document.getElementById('map');
+        mapEl.innerHTML = '';
+
+        gMap = new google.maps.Map(mapEl, {
+          center: { lat: 39.2, lng: 35.2 },
+          zoom: 6,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false,
+          zoomControlOptions: {
+            position: google.maps.ControlPosition.RIGHT_BOTTOM
+          }
+        });
+
+        gStartMarker = new google.maps.Marker({
+          position: { lat: startPoint.lat, lng: startPoint.lng },
+          map: gMap,
+          draggable: true,
+          label: { text: 'A', color: '#ffffff', fontWeight: 'bold' },
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 13,
+            fillColor: '#059669',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 3
+          }
+        });
+
+        gEndMarker = new google.maps.Marker({
+          position: { lat: endPoint.lat, lng: endPoint.lng },
+          map: gMap,
+          draggable: true,
+          label: { text: 'B', color: '#ffffff', fontWeight: 'bold' },
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 13,
+            fillColor: '#0A192F',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 3
+          }
+        });
+
+        gStartMarker.addListener('dragend', async (e) => {
+          const lat = e.latLng.lat();
+          const lng = e.latLng.lng();
+          const label = await reverseGeocodeName(lat, lng);
+          setLocation('start', { name: label, lat, lng }, false);
+        });
+
+        gEndMarker.addListener('dragend', async (e) => {
+          const lat = e.latLng.lat();
+          const lng = e.latLng.lng();
+          const label = await reverseGeocodeName(lat, lng);
+          setLocation('end', { name: label, lat, lng }, false);
+        });
+
+        gMap.addListener('click', async (e) => {
+          const lat = e.latLng.lat();
+          const lng = e.latLng.lng();
+          const label = await reverseGeocodeName(lat, lng);
+          if (pickMode === 'start') {
+            setLocation('start', { name: label, lat, lng }, false);
+            activatePinPick('end');
+          } else {
+            setLocation('end', { name: label, lat, lng }, false);
+            activatePinPick('start');
+          }
+        });
+
+        bindGooglePlacesAutocomplete();
+        calculateRoute();
+      } catch (err) {
+        console.error('Google Map init error:', err);
+      }
+    };
+
+    function bindGooglePlacesAutocomplete() {
+      if (!(window.google && google.maps && google.maps.places)) return;
+      const options = { componentRestrictions: { country: 'tr' }, fields: ['name', 'formatted_address', 'geometry'] };
+
+      const startAuto = new google.maps.places.Autocomplete(document.getElementById('startInput'), options);
+      startAuto.addListener('place_changed', () => {
+        const place = startAuto.getPlace();
+        if (place && place.geometry && place.geometry.location) {
+          document.getElementById('startSuggestions').classList.add('hidden');
+          setLocation('start', {
+            name: place.name || place.formatted_address,
+            lat: place.geometry.location.lat(),
+            lng: place.geometry.location.lng()
+          });
+        }
+      });
+
+      const endAuto = new google.maps.places.Autocomplete(document.getElementById('endInput'), options);
+      endAuto.addListener('place_changed', () => {
+        const place = endAuto.getPlace();
+        if (place && place.geometry && place.geometry.location) {
+          document.getElementById('endSuggestions').classList.add('hidden');
+          setLocation('end', {
+            name: place.name || place.formatted_address,
+            lat: place.geometry.location.lat(),
+            lng: place.geometry.location.lng()
+          });
+        }
+      });
+    }
+
+    // =========================================================================
+    // 4. KONUM ARAMA, SEÇİM VE TERS GEOCODING
+    // =========================================================================
+    function setupSearchInputs() {
       let debounceTimer = null;
 
-      inputEl.addEventListener('focus', () => setPickTarget(type));
+      ['start', 'end'].forEach((type) => {
+        const input = document.getElementById(`${type}Input`);
+        const box = document.getElementById(`${type}Suggestions`);
 
-      inputEl.addEventListener('input', () => {
-        clearTimeout(debounceTimer);
-        const query = inputEl.value.trim();
-        if (query.length < 2) {
-          listEl.classList.add('hidden');
-          return;
-        }
-        debounceTimer = setTimeout(async () => {
-          const localMatches = getLocalMatches(query);
-          let remoteMatches = [];
-          try {
-            const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=39.0&lon=35.0&limit=6`;
-            const res = await fetch(url);
-            const data = await res.json();
-            if (data && data.features) {
-              remoteMatches = data.features
-                .filter(f => !f.properties.countrycode || f.properties.countrycode === 'TR')
-                .map(f => {
-                  const p = f.properties;
-                  const title = p.name || p.street || p.district || p.city || query;
-                  const subParts = [p.district, p.city || p.state].filter(Boolean);
-                  return {
-                    source: 'remote',
-                    name: title,
-                    sub: subParts.length ? subParts.join(', ') : 'Türkiye',
-                    lat: f.geometry.coordinates[1],
-                    lng: f.geometry.coordinates[0]
-                  };
-                });
-            }
-          } catch (e) {}
+        input.addEventListener('input', () => {
+          const q = input.value.trim();
+          clearTimeout(debounceTimer);
+          if (q.length < 2) {
+            box.classList.add('hidden');
+            return;
+          }
+          // Google Places Autocomplete aktifse yerel önerileri yalnızca Google sonuç vermezse göster
+          if (mapEngine === 'google' && window.google && google.maps && google.maps.places) {
+            return;
+          }
+          debounceTimer = setTimeout(() => searchLocations(type, q), 280);
+        });
 
-          const merged = [...localMatches, ...remoteMatches].slice(0, 8);
-          renderSuggestionsList(merged, listEl, inputEl, type);
-        }, 260);
+        input.addEventListener('focus', () => {
+          if (input.value.trim().length >= 2 && box.children.length > 0) {
+            box.classList.remove('hidden');
+          }
+        });
       });
 
       document.addEventListener('click', (e) => {
-        if (!inputEl.contains(e.target) && !listEl.contains(e.target)) {
-          listEl.classList.add('hidden');
+        if (!e.target.closest('#startInput') && !e.target.closest('#startSuggestions')) {
+          document.getElementById('startSuggestions').classList.add('hidden');
+        }
+        if (!e.target.closest('#endInput') && !e.target.closest('#endSuggestions')) {
+          document.getElementById('endSuggestions').classList.add('hidden');
         }
       });
     }
 
-    function renderSuggestionsList(items, listEl, inputEl, type) {
-      listEl.innerHTML = '';
-      if (!items.length) {
-        listEl.classList.add('hidden');
+    async function searchLocations(type, query) {
+      const box = document.getElementById(`${type}Suggestions`);
+      const norm = query.toLocaleLowerCase('tr-TR');
+
+      const localMatches = TR_CITIES
+        .filter(c => c.name.toLocaleLowerCase('tr-TR').includes(norm))
+        .slice(0, 4)
+        .map(c => ({ name: c.name, sub: 'Türkiye', lat: c.lat, lng: c.lng }));
+
+      let remoteMatches = [];
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=tr&limit=5&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url, { headers: { 'Accept-Language': 'tr' } });
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          remoteMatches = data.map(item => {
+            const parts = item.display_name.split(',');
+            return {
+              name: parts.slice(0, 2).join(',').trim(),
+              sub: parts.slice(2, 4).join(',').trim() || 'Türkiye',
+              lat: parseFloat(item.lat),
+              lng: parseFloat(item.lon)
+            };
+          });
+        }
+      } catch (e) {}
+
+      const merged = [...localMatches, ...remoteMatches].slice(0, 6);
+      if (merged.length === 0) {
+        box.classList.add('hidden');
         return;
       }
 
-      items.forEach(item => {
+      box.innerHTML = '';
+      merged.forEach(item => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'w-full text-left px-3.5 py-2.5 hover:bg-slate-50 transition flex items-start gap-2.5';
-        const badgeColor = item.source === 'google_new' ? 'text-emerald-600' : 'text-slate-400';
+        btn.className = 'w-full text-left px-3 py-2 hover:bg-slate-50 transition flex flex-col';
         btn.innerHTML = `
-          <svg class="w-4 h-4 ${badgeColor} mt-0.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
-          </svg>
-          <div class="min-w-0">
-            <div class="text-xs font-semibold text-navy-900 truncate">${item.name}</div>
-            <div class="text-[11px] text-slate-500 truncate">${item.sub}</div>
-          </div>
+          <span class="text-xs font-bold text-navy-900 truncate">${item.name}</span>
+          <span class="text-[10px] text-slate-400 truncate">${item.sub}</span>
         `;
-        btn.onclick = async () => {
-          listEl.classList.add('hidden');
-          const label = item.sub && !item.name.includes(item.sub) ? `${item.name} (${item.sub})` : item.name;
-          inputEl.value = label;
-
-          if (item.source === 'google_new' && item.prediction) {
-            try {
-              const place = item.prediction.toPlace();
-              await place.fetchFields({ fields: ['location', 'displayName'] });
-              if (place.location) {
-                const pt = { name: label, lat: place.location.lat(), lng: place.location.lng() };
-                if (type === 'start') startPoint = pt; else endPoint = pt;
-                updateMarkers();
-                calculateRoute();
-                return;
-              }
-            } catch (err) {}
-          }
-
-          const pt = { name: label, lat: item.lat, lng: item.lng };
-          if (type === 'start') startPoint = pt; else endPoint = pt;
-          updateMarkers();
-          calculateRoute();
+        btn.onclick = () => {
+          box.classList.add('hidden');
+          setLocation(type, item);
         };
-        listEl.appendChild(btn);
+        box.appendChild(btn);
       });
-
-      listEl.classList.remove('hidden');
+      box.classList.remove('hidden');
     }
 
-    // =========================================================================
-    // 7. HARİTA ETKİLEŞİM & NOKTA GÜNCELLEME FONKSİYONLARI
-    // =========================================================================
-    let isMobileCardCollapsed = false;
-    function toggleMobileCardCollapse() {
-      isMobileCardCollapsed = !isMobileCardCollapsed;
-      const body = document.getElementById('mobileCardBody');
-      const icon = document.getElementById('mobileCollapseIcon');
-      if (isMobileCardCollapsed) {
-        body.classList.add('hidden');
-        icon.style.transform = 'rotate(180deg)';
+    async function reverseGeocodeName(lat, lng) {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`, {
+          headers: { 'Accept-Language': 'tr' }
+        });
+        const data = await res.json();
+        if (data && data.address) {
+          const district = data.address.town || data.address.county || data.address.district || data.address.suburb || '';
+          const city = data.address.province || data.address.city || data.address.state || '';
+          if (district && city && district !== city) return `${district}, ${city}`;
+          if (city) return city;
+        }
+      } catch (e) {}
+      return `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    }
+
+    function setLocation(type, loc, updateMarker = true) {
+      if (type === 'start') {
+        startPoint = { name: loc.name, lat: loc.lat, lng: loc.lng };
+        document.getElementById('startInput').value = loc.name;
+        if (updateMarker) {
+          if (mapEngine === 'google' && gStartMarker) gStartMarker.setPosition({ lat: loc.lat, lng: loc.lng });
+          if (leafletStartMarker) leafletStartMarker.setLatLng([loc.lat, loc.lng]);
+        }
       } else {
-        body.classList.remove('hidden');
-        icon.style.transform = 'rotate(0deg)';
+        endPoint = { name: loc.name, lat: loc.lat, lng: loc.lng };
+        document.getElementById('endInput').value = loc.name;
+        if (updateMarker) {
+          if (mapEngine === 'google' && gEndMarker) gEndMarker.setPosition({ lat: loc.lat, lng: loc.lng });
+          if (leafletEndMarker) leafletEndMarker.setLatLng([loc.lat, loc.lng]);
+        }
       }
-      setTimeout(() => drawAllRoutesOnMap(), 80);
+      calculateRoute();
     }
 
-    function setPickTarget(target) {
-      pickTarget = target;
+    function clearInput(type) {
+      const input = document.getElementById(`${type}Input`);
+      input.value = '';
+      input.focus();
+      document.getElementById(`${type}Suggestions`).classList.add('hidden');
+    }
+
+    function swapLocations() {
+      const temp = { ...startPoint };
+      setLocation('start', endPoint);
+      setLocation('end', temp);
+    }
+
+    function togglePickMode() {
+      activatePinPick(pickMode === 'start' ? 'end' : 'start');
+    }
+
+    function activatePinPick(mode) {
+      pickMode = mode;
       const badge = document.getElementById('pickModeBadge');
-      if (target === 'start') {
+      if (mode === 'start') {
         badge.textContent = 'Harita: Başlangıç';
         badge.className = 'cursor-pointer text-[10px] sm:text-[11px] font-semibold px-2 sm:px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 transition hover:bg-emerald-100 whitespace-nowrap';
       } else {
@@ -1451,102 +1090,634 @@
       }
     }
 
-    function togglePickMode() {
-      setPickTarget(pickTarget === 'start' ? 'end' : 'start');
+    // =========================================================================
+    // 5. CANLI POMPA MOTORİN FİYATI & MERKEZİ E-TABLO SENKRONİZASYONU
+    // =========================================================================
+    function updateFuelDateBadge() {
+      const dateEl = document.getElementById('liveFuelDateText');
+      if (dateEl) {
+        const now = new Date();
+        dateEl.textContent = appSettings.lastFuelSync || now.toLocaleDateString('tr-TR');
+      }
     }
 
-    function activatePinPick(target) {
-      setPickTarget(target);
-      showToast(target === 'start' ? 'Haritada başlangıç noktasına tıklayın.' : 'Haritada varış noktasına tıklayın.');
-    }
+    async function fetchLiveFuelPrice(manualTrigger = false) {
+      const statusEl = document.getElementById('fuelSyncStatus');
+      const btnEl = document.getElementById('refreshFuelBtn');
+      if (manualTrigger && btnEl) btnEl.textContent = 'Çekiliyor...';
 
-    function clearInput(type) {
-      const el = document.getElementById(type === 'start' ? 'startInput' : 'endInput');
-      el.value = '';
-      el.focus();
-      setPickTarget(type);
-    }
+      let detectedPrice = null;
 
-    function swapLocations() {
-      const temp = { ...startPoint };
-      startPoint = { ...endPoint };
-      endPoint = temp;
-      document.getElementById('startInput').value = startPoint.name;
-      document.getElementById('endInput').value = endPoint.name;
-      updateMarkers();
-      calculateRoute();
-    }
-
-    async function setPointByCoords(type, lat, lng) {
-      let placeName = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      // 1. Jina AI Reader üzerinden guncelakaryakitfiyatlari.com/ankara-akaryakit-fiyatlari/ (CORS dostu)
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=tr`);
-        const data = await res.json();
-        if (data && data.address) {
-          const a = data.address;
-          const parts = [a.suburb || a.town || a.district || a.county, a.province || a.city || a.state].filter(Boolean);
-          if (parts.length) placeName = parts.join(', ');
+        const res = await fetch('https://r.jina.ai/http://guncelakaryakitfiyatlari.com/ankara-akaryakit-fiyatlari/');
+        if (res.ok) {
+          const text = await res.text();
+          // Motorin / Mazot fiyat aralığı (35 TL - 150 TL arası gerçekçi pompa değeri)
+          const matches = text.match(/(\d{2}[.,]\d{2})/g);
+          if (matches && matches.length > 0) {
+            const nums = matches
+              .map(m => parseFloat(m.replace(',', '.')))
+              .filter(n => n >= 35 && n <= 150);
+            if (nums.length >= 2) {
+              detectedPrice = nums[1]; // Genellikle 1. Benzin, 2. Motorin sütunu
+            } else if (nums.length === 1) {
+              detectedPrice = nums[0];
+            }
+          }
         }
       } catch (e) {}
 
-      const pt = { name: placeName, lat, lng };
-      if (type === 'start') {
-        startPoint = pt;
-        document.getElementById('startInput').value = placeName;
+      // 2. Yedek: AllOrigins üzerinden HTML parse
+      if (!detectedPrice) {
+        try {
+          const target = encodeURIComponent('https://guncelakaryakitfiyatlari.com/ankara-akaryakit-fiyatlari/');
+          const res = await fetch(`https://api.allorigins.win/get?url=${target}`);
+          if (res.ok) {
+            const json = await res.json();
+            if (json && json.contents) {
+              const doc = new DOMParser().parseFromString(json.contents, 'text/html');
+              const rows = Array.from(doc.querySelectorAll('tr'));
+              for (const row of rows) {
+                const cells = Array.from(row.querySelectorAll('td')).map(td => td.textContent.trim());
+                if (cells.length >= 3) {
+                  const vals = cells
+                    .map(c => parseFloat(c.replace(',', '.').replace(/[^\d.]/g, '')))
+                    .filter(n => !isNaN(n) && n >= 35 && n <= 150);
+                  if (vals.length >= 2) {
+                    detectedPrice = vals[1];
+                    break;
+                  }
+                }
+              }
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (btnEl) btnEl.textContent = 'Pompadan Çek';
+
+      if (detectedPrice && detectedPrice > 30 && detectedPrice < 200) {
+        appSettings.dieselPrice = Number(detectedPrice.toFixed(2));
+        appSettings.lastFuelSync = new Date().toLocaleDateString('tr-TR');
+        persistSettings();
+        updateFuelDateBadge();
+
+        const adminDieselInput = document.getElementById('adminDieselPrice');
+        if (adminDieselInput) adminDieselInput.value = appSettings.dieselPrice;
+        if (statusEl) statusEl.textContent = `Güncel pompa fiyatı alındı (${appSettings.dieselPrice.toFixed(2)} ₺/lt)`;
+
+        calculatePrice();
+        renderRouteAlternatives();
+        if (manualTrigger) showToast(`Güncel pompa motorin fiyatı uygulandı: ${appSettings.dieselPrice.toFixed(2)} ₺/lt`);
       } else {
-        endPoint = pt;
-        document.getElementById('endInput').value = placeName;
-      }
-      updateMarkers();
-      calculateRoute();
-    }
-
-    function updateMarkers() {
-      if (mapEngine === 'google' && gMap) {
-        gStartMarker.setPosition({ lat: startPoint.lat, lng: startPoint.lng });
-        gEndMarker.setPosition({ lat: endPoint.lat, lng: endPoint.lng });
-      } else if (leafletMap) {
-        leafletStartMarker.setLatLng([startPoint.lat, startPoint.lng]);
-        leafletEndMarker.setLatLng([endPoint.lat, endPoint.lng]);
+        if (statusEl) statusEl.textContent = 'Güncel kayıtlı pompa fiyatı aktif';
+        if (manualTrigger) showToast('Canlı pompa servisine geçici ulaşılamadı, kayıtlı güncel fiyat aktif.');
       }
     }
 
+    async function syncFromCentralSheet() {
+      if (!appSettings.sheetApiUrl || !appSettings.sheetApiUrl.trim().startsWith('http')) return;
+      try {
+        const res = await fetch(appSettings.sheetApiUrl.trim());
+        const data = await res.json();
+        if (data) {
+          if (typeof data.dieselPrice === 'number' && data.dieselPrice > 0) {
+            appSettings.dieselPrice = data.dieselPrice;
+          }
+          if (typeof data.fuelRatio === 'number' && data.fuelRatio > 0) {
+            appSettings.fuelRatio = data.fuelRatio;
+          }
+          if (Array.isArray(data.barems) && data.barems.length > 0) {
+            appSettings.barems = normalizeBarems(data.barems);
+          }
+          persistSettings();
+          calculatePrice();
+          renderRouteAlternatives();
+        }
+      } catch (e) {}
+    }
+
     // =========================================================================
-    // 8. ROTA VE ALTERNATİF GÜZERGAH HESAPLAMA
+    // 6. YÖNETİCİ PANELİ VE ŞİFRE KONTROLÜ
     // =========================================================================
+    function openAdminModal() {
+      const isAuthed = sessionStorage.getItem(AUTH_SESSION_KEY) === 'true';
+      if (!isAuthed) {
+        document.getElementById('adminLoginError').classList.add('hidden');
+        document.getElementById('adminLoginPass').value = '';
+        document.getElementById('adminLoginModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('adminLoginPass').focus(), 60);
+        return;
+      }
+
+      tempBarems = JSON.parse(JSON.stringify(normalizeBarems(appSettings.barems)));
+      renderAdminBarems();
+
+      document.getElementById('adminDieselPrice').value = appSettings.dieselPrice;
+      document.getElementById('adminFuelRatio').value = appSettings.fuelRatio;
+      document.getElementById('adminSheetUrl').value = appSettings.sheetApiUrl || '';
+      document.getElementById('adminGoogleApiKey').value = appSettings.googleApiKey || '';
+      document.getElementById('adminNewPassword').value = '';
+      document.getElementById('currentOriginPattern').textContent = `${window.location.origin}/*`;
+
+      document.getElementById('adminModal').classList.remove('hidden');
+    }
+
+    function closeAdminLoginModal() {
+      document.getElementById('adminLoginModal').classList.add('hidden');
+    }
+
+    function verifyAdminPassword(e) {
+      e.preventDefault();
+      const entered = document.getElementById('adminLoginPass').value;
+      if (entered === appSettings.adminPassword) {
+        sessionStorage.setItem(AUTH_SESSION_KEY, 'true');
+        closeAdminLoginModal();
+        openAdminModal();
+      } else {
+        document.getElementById('adminLoginError').classList.remove('hidden');
+      }
+    }
+
+    function lockAdminSession() {
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+      closeAdminModal();
+      showToast('Yönetici oturumu kilitlendi.');
+    }
+
+    function closeAdminModal() {
+      document.getElementById('adminModal').classList.add('hidden');
+    }
+
+    function renderAdminBarems() {
+      const list = document.getElementById('adminBaremList');
+      if (!list) return;
+      list.innerHTML = '';
+
+      tempBarems.forEach((b, idx) => {
+        const minKm = idx === 0 ? 0 : (tempBarems[idx - 1].maxKm || 0);
+        const isLast = b.maxKm === null;
+
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-12 gap-2 items-center bg-white border border-slate-200 rounded-lg px-2.5 py-1.5';
+        row.innerHTML = `
+          <div class="col-span-4 text-xs font-semibold text-slate-500 bg-slate-50 px-2.5 py-1.5 rounded-md border border-slate-100">
+            ${minKm} km
+          </div>
+          <div class="col-span-4">
+            ${isLast
+              ? '<div class="text-xs font-bold text-center text-navy-900 bg-slate-100 py-1.5 rounded-md">Sınırsız (+)</div>'
+              : `<input type="number" min="${minKm + 1}" value="${b.maxKm}" onchange="updateTempBaremMax(${idx}, this.value)" class="w-full px-2 py-1 text-xs font-bold text-navy-900 border border-slate-300 rounded-md text-center focus:outline-none focus:border-navy-900" />`
+            }
+          </div>
+          <div class="col-span-3">
+            <input type="number" step="0.05" min="0.1" value="${b.multiplier}" onchange="updateTempBaremMult(${idx}, this.value)" class="w-full px-2 py-1 text-xs font-bold text-emerald-700 border border-slate-300 rounded-md text-center focus:outline-none focus:border-navy-900" />
+          </div>
+          <div class="col-span-1 flex justify-center">
+            ${isLast
+              ? '<span class="text-slate-300 text-xs">-</span>'
+              : `<button type="button" onclick="removeBaremTier(${idx})" class="text-slate-400 hover:text-rose-600 p-1 transition" title="Sil">
+                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                 </button>`
+            }
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function updateTempBaremMax(idx, val) {
+      const num = parseInt(val, 10);
+      if (!isNaN(num) && num > 0) {
+        tempBarems[idx].maxKm = num;
+        renderAdminBarems();
+      }
+    }
+
+    function updateTempBaremMult(idx, val) {
+      const num = parseFloat(val);
+      if (!isNaN(num) && num > 0) {
+        tempBarems[idx].multiplier = num;
+      }
+    }
+
+    function addBaremTier() {
+      const finiteCount = tempBarems.length - 1;
+      const prevMax = finiteCount > 0 ? tempBarems[finiteCount - 1].maxKm : 0;
+      tempBarems.splice(finiteCount, 0, {
+        maxKm: prevMax + 500,
+        multiplier: 1.70
+      });
+      renderAdminBarems();
+    }
+
+    function removeBaremTier(idx) {
+      if (tempBarems.length <= 2) {
+        showToast('En az bir mesafe aralığı bulunmalıdır.');
+        return;
+      }
+      tempBarems.splice(idx, 1);
+      renderAdminBarems();
+    }
+
+    function saveAdminSettings() {
+      const newDiesel = parseFloat(document.getElementById('adminDieselPrice').value);
+      const newRatio = parseFloat(document.getElementById('adminFuelRatio').value);
+      const newSheetUrl = document.getElementById('adminSheetUrl').value.trim();
+      const newApiKey = document.getElementById('adminGoogleApiKey').value.trim();
+      const newPass = document.getElementById('adminNewPassword').value.trim();
+
+      if (!isNaN(newDiesel) && newDiesel > 0) appSettings.dieselPrice = newDiesel;
+      if (!isNaN(newRatio) && newRatio > 0) appSettings.fuelRatio = newRatio;
+      appSettings.barems = normalizeBarems(tempBarems);
+      appSettings.sheetApiUrl = newSheetUrl;
+
+      const apiChanged = appSettings.googleApiKey !== newApiKey;
+      appSettings.googleApiKey = newApiKey;
+
+      if (newPass.length >= 3) {
+        appSettings.adminPassword = newPass;
+      }
+
+      persistSettings();
+      closeAdminModal();
+
+      if (apiChanged && newApiKey.length > 10) {
+        loadGoogleMapsScript(newApiKey);
+      }
+
+      calculatePrice();
+      renderRouteAlternatives();
+      showToast('Yönetici ayarları kaydedildi ve uygulandı.');
+    }
+
+    function resetAdminDefaults() {
+      appSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+      persistSettings();
+      tempBarems = JSON.parse(JSON.stringify(appSettings.barems));
+      renderAdminBarems();
+      document.getElementById('adminDieselPrice').value = appSettings.dieselPrice;
+      document.getElementById('adminFuelRatio').value = appSettings.fuelRatio;
+      document.getElementById('adminSheetUrl').value = '';
+      document.getElementById('adminGoogleApiKey').value = '';
+      calculatePrice();
+      renderRouteAlternatives();
+      showToast('Varsayılan ayarlara dönüldü.');
+    }
+
+    function copyCurrentOrigin() {
+      const pattern = `${window.location.origin}/*`;
+      const textarea = document.createElement('textarea');
+      textarea.value = pattern;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast('İzinli URL panoya kopyalandı.');
+    }
+
+    // =========================================================================
+    // 7. ROTA VE ALTERNATİF GÜZERGAH HESAPLAMA (GOOGLE ROUTES API v2 + DIRECTIONS + TIR 3. KÖPRÜ)
+    // =========================================================================
+    function analyzeRouteRoadDetails(summaryText, stepTexts, coords) {
+      const fullText = `${summaryText || ''} ${(stepTexts || []).join(' ')}`.toUpperCase();
+      // Baş harfi O olan otoyol kodlarını yakala (O-7, O-4, O-5, O-3, O-21, O-33 vb.)
+      const highwayMatches = fullText.match(/\bO[-\s]?\d+\b/g) || [];
+      const uniqueHighways = [...new Set(highwayMatches.map(h => h.replace(/\s+/g, '-')))];
+
+      const usesThirdBridge =
+        uniqueHighways.includes('O-7') ||
+        fullText.includes('YAVUZ SULTAN SELİM') ||
+        fullText.includes('KUZEY MARMARA');
+
+      const usesForbiddenTirBridge =
+        fullText.includes('15 TEMMUZ') ||
+        fullText.includes('BOĞAZİÇİ KÖPRÜSÜ') ||
+        fullText.includes('FATİH SULTAN MEHMET') ||
+        fullText.includes('AVRASYA TÜNELİ') ||
+        uniqueHighways.includes('O-1') ||
+        uniqueHighways.includes('O-2');
+
+      const hasToll =
+        uniqueHighways.length > 0 ||
+        fullText.includes('ÜCRETLİ') ||
+        fullText.includes('OTOYOL') ||
+        fullText.includes('KÖPRÜSÜ') ||
+        fullText.includes('OSMANGAZİ') ||
+        fullText.includes('1915 ÇANAKKALE');
+
+      // Koordinatlardan İstanbul Boğazı geçişi olup olmadığını kontrol et
+      let crossesBosphorus = false;
+      if (Array.isArray(coords) && coords.length > 1) {
+        let hasWest = false;
+        let hasEast = false;
+        for (const c of coords) {
+          if (c.lat > 40.95 && c.lat < 41.30) {
+            if (c.lng < 29.02) hasWest = true;
+            if (c.lng > 29.09) hasEast = true;
+          }
+        }
+        crossesBosphorus = hasWest && hasEast;
+      }
+
+      return {
+        highways: uniqueHighways,
+        usesThirdBridge,
+        usesForbiddenTirBridge,
+        hasToll,
+        crossesBosphorus
+      };
+    }
+
+    // Yeni Google Routes API v2 (computeRoutes) ile alternatif rotaları ve otoyol etiketlerini çek
+    async function fetchGoogleRoutesV2(apiKey, origin, destination, viaWaypoint = null) {
+      if (!apiKey) return [];
+      try {
+        const body = {
+          origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
+          destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lng } } },
+          travelMode: 'DRIVE',
+          routingPreference: 'TRAFFIC_AWARE',
+          computeAlternativeRoutes: !viaWaypoint,
+          languageCode: 'tr',
+          regionCode: 'TR',
+          units: 'METRIC'
+        };
+
+        if (viaWaypoint) {
+          body.intermediates = [{
+            via: true,
+            location: { latLng: { latitude: viaWaypoint.lat, longitude: viaWaypoint.lng } }
+          }];
+        }
+
+        const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': apiKey,
+            'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters,routes.description,routes.routeLabels,routes.polyline.encodedPolyline,routes.legs.steps.navigationInstruction'
+          },
+          body: JSON.stringify(body)
+        });
+
+        if (!res.ok) return [];
+        const data = await res.json();
+        if (!data || !Array.isArray(data.routes)) return [];
+
+        return data.routes.map((r) => {
+          const km = Math.round((r.distanceMeters || 0) / 1000);
+          const sec = parseInt(String(r.duration || '0s').replace('s', ''), 10) || 0;
+          const hours = Math.floor(sec / 3600);
+          const mins = Math.round((sec % 3600) / 60);
+          const durationText = hours > 0 ? `~${hours} sa ${mins} dk` : `~${mins} dk`;
+
+          let coords = [];
+          if (r.polyline && r.polyline.encodedPolyline && window.google && google.maps && google.maps.geometry) {
+            coords = google.maps.geometry.encoding.decodePath(r.polyline.encodedPolyline).map(p => ({ lat: p.lat(), lng: p.lng() }));
+          }
+
+          const stepTexts = [];
+          if (Array.isArray(r.legs)) {
+            r.legs.forEach(leg => {
+              (leg.steps || []).forEach(st => {
+                if (st.navigationInstruction && st.navigationInstruction.instructions) {
+                  stepTexts.push(st.navigationInstruction.instructions);
+                }
+              });
+            });
+          }
+
+          const meta = analyzeRouteRoadDetails(r.description || '', stepTexts, coords);
+          return {
+            summary: r.description || '',
+            km,
+            durationText,
+            coords,
+            meta
+          };
+        }).filter(r => r.coords.length > 0);
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function fetchGoogleDirectionsPromise(directionsService, request) {
+      return new Promise((resolve) => {
+        directionsService.route(request, (result, status) => {
+          if (status === 'OK' && result && result.routes) {
+            resolve(result.routes);
+          } else {
+            resolve([]);
+          }
+        });
+      });
+    }
+
     async function calculateRoute() {
       availableRoutes = [];
       selectedRouteIndex = 0;
 
-      // OSRM üzerinden alternatif rotalarla birlikte karayolu mesafesini çek
-      try {
-        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${startPoint.lng},${startPoint.lat};${endPoint.lng},${endPoint.lat}?overview=full&geometries=geojson&alternatives=true`;
-        const res = await fetch(osrmUrl);
-        const data = await res.json();
+      const origin = { lat: startPoint.lat, lng: startPoint.lng };
+      const destination = { lat: endPoint.lat, lng: endPoint.lng };
+      const yssWaypoint = { lat: 41.2028, lng: 29.1117 }; // Yavuz Sultan Selim Köprüsü (O-7)
 
-        if (data && data.code === 'Ok' && data.routes && data.routes.length > 0) {
-          availableRoutes = data.routes.slice(0, 3).map((r, idx) => {
-            const km = Math.round(r.distance / 1000);
-            const hours = Math.floor(r.duration / 3600);
-            const mins = Math.round((r.duration % 3600) / 60);
-            const durationText = hours > 0 ? `~${hours} sa ${mins} dk` : `~${mins} dk`;
+      // 1A. Önce yeni Google Routes API v2 (routes.googleapis.com) ile dene
+      if (appSettings.googleApiKey && appSettings.googleApiKey.length > 10) {
+        let v2Routes = await fetchGoogleRoutesV2(appSettings.googleApiKey, origin, destination, null);
+        if (v2Routes.length > 0) {
+          const needsTirBridgeInjection = v2Routes.some(r => r.meta.crossesBosphorus) &&
+                                          !v2Routes.some(r => r.meta.usesThirdBridge);
+          if (needsTirBridgeInjection) {
+            const tirV2 = await fetchGoogleRoutesV2(appSettings.googleApiKey, origin, destination, yssWaypoint);
+            if (tirV2.length > 0) {
+              tirV2[0].summary = 'O-7 (Yavuz Sultan Selim Köprüsü)';
+              tirV2[0].meta.usesThirdBridge = true;
+              tirV2[0].meta.hasToll = true;
+              if (!tirV2[0].meta.highways.includes('O-7')) tirV2[0].meta.highways.unshift('O-7');
+              v2Routes.unshift(tirV2[0]);
+            }
+          }
+
+          v2Routes.sort((a, b) => {
+            if (a.meta.usesThirdBridge && !b.meta.usesThirdBridge) return -1;
+            if (!a.meta.usesThirdBridge && b.meta.usesThirdBridge) return 1;
+            if (a.meta.usesForbiddenTirBridge && !b.meta.usesForbiddenTirBridge) return 1;
+            if (!a.meta.usesForbiddenTirBridge && b.meta.usesForbiddenTirBridge) return -1;
+            return 0;
+          });
+
+          availableRoutes = v2Routes.slice(0, 4).map((r, idx) => {
+            let badgeText = '';
+            if (r.meta.usesThirdBridge) {
+              badgeText = ' • TIR Zorunlu (3. Köprü / O-7)';
+            } else if (r.meta.usesForbiddenTirBridge) {
+              badgeText = ' • TIR Yasaklı Köprü!';
+            } else if (r.meta.highways.length > 0) {
+              badgeText = ` • ${r.meta.highways.join(', ')} Ücretli`;
+            } else if (r.meta.hasToll) {
+              badgeText = ' • Ücretli Yol';
+            }
+
+            const roadName = r.summary ? ` (${r.summary})` : '';
             return {
               index: idx,
-              label: idx === 0 ? '1. Ana Rota (Önerilen)' : `${idx + 1}. Alternatif Güzergah`,
-              km,
-              durationText,
-              coords: r.geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] }))
+              label: idx === 0 ? `1. Ana Rota${roadName}` : `${idx + 1}. Alternatif${roadName}`,
+              badgeText,
+              isTirForbidden: r.meta.usesForbiddenTirBridge && !r.meta.usesThirdBridge,
+              isTirMandatory: r.meta.usesThirdBridge,
+              hasToll: r.meta.hasToll,
+              km: r.km,
+              durationText: r.durationText,
+              coords: r.coords
             };
           });
         }
-      } catch (e) {}
+      }
 
-      // OSRM erişilemezse kuş uçuşu * 1.22 karayolu katsayısı ile yedek rota üret
+      // 1B. Eğer eski Directions API aktifse yedek olarak onunla dene
+      if (availableRoutes.length === 0 && mapEngine === 'google' && window.google && google.maps && google.maps.DirectionsService) {
+        const directionsService = new google.maps.DirectionsService();
+
+        let gRoutes = await fetchGoogleDirectionsPromise(directionsService, {
+          origin,
+          destination,
+          travelMode: google.maps.TravelMode.DRIVING,
+          provideRouteAlternatives: true,
+          unitSystem: google.maps.UnitSystem.METRIC,
+          region: 'TR'
+        });
+
+        if (gRoutes.length > 0) {
+          let parsedRoutes = gRoutes.map((r) => {
+            const leg = r.legs[0];
+            const km = Math.round(leg.distance.value / 1000);
+            const durationText = leg.duration ? leg.duration.text : '';
+            const coords = r.overview_path.map(p => ({ lat: p.lat(), lng: p.lng() }));
+            const stepTexts = (leg.steps || []).map(s => s.instructions || '');
+            const meta = analyzeRouteRoadDetails(r.summary, stepTexts, coords);
+            return {
+              summary: r.summary || '',
+              km,
+              durationText,
+              coords,
+              meta
+            };
+          });
+
+          const needsTirBridgeInjection = parsedRoutes.some(r => r.meta.crossesBosphorus) &&
+                                          !parsedRoutes.some(r => r.meta.usesThirdBridge);
+
+          if (needsTirBridgeInjection) {
+            const tirRoutes = await fetchGoogleDirectionsPromise(directionsService, {
+              origin,
+              destination,
+              waypoints: [{ location: yssWaypoint, stopover: false }],
+              travelMode: google.maps.TravelMode.DRIVING,
+              unitSystem: google.maps.UnitSystem.METRIC,
+              region: 'TR'
+            });
+
+            if (tirRoutes.length > 0) {
+              const r = tirRoutes[0];
+              const leg = r.legs[0];
+              const km = Math.round(leg.distance.value / 1000);
+              const durationText = leg.duration ? leg.duration.text : '';
+              const coords = r.overview_path.map(p => ({ lat: p.lat(), lng: p.lng() }));
+              const stepTexts = (leg.steps || []).map(s => s.instructions || '');
+              const meta = analyzeRouteRoadDetails('O-7 / Yavuz Sultan Selim Köprüsü', stepTexts, coords);
+              meta.usesThirdBridge = true;
+              meta.hasToll = true;
+              if (!meta.highways.includes('O-7')) meta.highways.unshift('O-7');
+
+              parsedRoutes.unshift({
+                summary: 'O-7 (Yavuz Sultan Selim Köprüsü)',
+                km,
+                durationText,
+                coords,
+                meta
+              });
+            }
+          }
+
+          parsedRoutes.sort((a, b) => {
+            if (a.meta.usesThirdBridge && !b.meta.usesThirdBridge) return -1;
+            if (!a.meta.usesThirdBridge && b.meta.usesThirdBridge) return 1;
+            if (a.meta.usesForbiddenTirBridge && !b.meta.usesForbiddenTirBridge) return 1;
+            if (!a.meta.usesForbiddenTirBridge && b.meta.usesForbiddenTirBridge) return -1;
+            return 0;
+          });
+
+          availableRoutes = parsedRoutes.slice(0, 4).map((r, idx) => {
+            let badgeText = '';
+            if (r.meta.usesThirdBridge) {
+              badgeText = ' • TIR Zorunlu (3. Köprü / O-7)';
+            } else if (r.meta.usesForbiddenTirBridge) {
+              badgeText = ' • TIR Yasaklı Köprü!';
+            } else if (r.meta.highways.length > 0) {
+              badgeText = ` • ${r.meta.highways.join(', ')} Ücretli`;
+            } else if (r.meta.hasToll) {
+              badgeText = ' • Ücretli Yol';
+            }
+
+            const roadName = r.summary ? ` (${r.summary})` : '';
+            return {
+              index: idx,
+              label: idx === 0 ? `1. Ana Rota${roadName}` : `${idx + 1}. Alternatif${roadName}`,
+              badgeText,
+              isTirForbidden: r.meta.usesForbiddenTirBridge && !r.meta.usesThirdBridge,
+              isTirMandatory: r.meta.usesThirdBridge,
+              hasToll: r.meta.hasToll,
+              km: r.km,
+              durationText: r.durationText,
+              coords: r.coords
+            };
+          });
+        }
+      }
+
+      // 2. Google yanıt vermezse OSRM üzerinden alternatif rotaları çek
+      if (availableRoutes.length === 0) {
+        try {
+          const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${startPoint.lng},${startPoint.lat};${endPoint.lng},${endPoint.lat}?overview=full&geometries=geojson&alternatives=true`;
+          const res = await fetch(osrmUrl);
+          const data = await res.json();
+
+          if (data && data.code === 'Ok' && data.routes && data.routes.length > 0) {
+            availableRoutes = data.routes.slice(0, 3).map((r, idx) => {
+              const km = Math.round(r.distance / 1000);
+              const hours = Math.floor(r.duration / 3600);
+              const mins = Math.round((r.duration % 3600) / 60);
+              const durationText = hours > 0 ? `~${hours} sa ${mins} dk` : `~${mins} dk`;
+              const coords = r.geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] }));
+              const meta = analyzeRouteRoadDetails('', [], coords);
+              return {
+                index: idx,
+                label: idx === 0 ? '1. Ana Rota (Önerilen)' : `${idx + 1}. Alternatif Güzergah`,
+                badgeText: meta.crossesBosphorus ? ' • Boğaz Geçişi (3. Köprü Kontrol)' : '',
+                isTirForbidden: false,
+                isTirMandatory: false,
+                hasToll: false,
+                km,
+                durationText,
+                coords
+              };
+            });
+          }
+        } catch (e) {}
+      }
+
+      // 3. Her iki servis de erişilemezse kuş uçuşu * 1.22 karayolu katsayısı ile yedek rota üret
       if (availableRoutes.length === 0) {
         const km = estimateRoadDistanceKm(startPoint.lat, startPoint.lng, endPoint.lat, endPoint.lng);
         availableRoutes = [{
           index: 0,
           label: '1. Tahmini Güzergah',
+          badgeText: '',
+          isTirForbidden: false,
+          isTirMandatory: false,
+          hasToll: false,
           km,
           durationText: `~${Math.max(1, Math.round(km / 75))} sa`,
           coords: [
@@ -1592,18 +1763,27 @@
         btn.type = 'button';
         btn.onclick = () => selectRoute(idx);
         btn.className = isSelected
-          ? 'w-full text-left px-3 py-2 rounded-xl border-2 border-navy-900 bg-slate-50 flex items-center justify-between transition'
-          : 'w-full text-left px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-between transition';
+          ? 'w-full text-left px-3 py-2 rounded-xl border-2 border-navy-900 bg-slate-50 flex items-center justify-between gap-2 transition'
+          : 'w-full text-left px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-between gap-2 transition';
+
+        const statusBadgeHtml = route.isTirMandatory
+          ? `<span class="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">TIR Zorunlu: 3. Köprü (O-7)</span>`
+          : route.isTirForbidden
+            ? `<span class="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">TIR Geçişi Yasak Köprü</span>`
+            : route.badgeText
+              ? `<span class="inline-block mt-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">${route.badgeText.replace(' • ', '')}</span>`
+              : '';
 
         btn.innerHTML = `
-          <div>
+          <div class="min-w-0">
             <div class="flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full ${isSelected ? 'bg-navy-900' : 'bg-blue-500'}"></span>
-              <span class="text-xs font-bold ${isSelected ? 'text-navy-900' : 'text-slate-700'}">${route.label}</span>
+              <span class="w-2 h-2 rounded-full shrink-0 ${isSelected ? 'bg-navy-900' : 'bg-blue-500'}"></span>
+              <span class="text-xs font-bold truncate ${isSelected ? 'text-navy-900' : 'text-slate-700'}">${route.label}</span>
             </div>
-            <span class="text-[11px] text-slate-500 ml-3.5">${route.km.toLocaleString('tr-TR')} km • ${route.durationText}</span>
+            <div class="text-[11px] text-slate-500 ml-3.5">${route.km.toLocaleString('tr-TR')} km • ${route.durationText}</div>
+            ${statusBadgeHtml ? `<div class="ml-3.5">${statusBadgeHtml}</div>` : ''}
           </div>
-          <span class="text-xs font-extrabold ${isSelected ? 'text-navy-900' : 'text-slate-600'}">${price.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</span>
+          <span class="text-xs font-extrabold shrink-0 ${isSelected ? 'text-navy-900' : 'text-slate-600'}">${price.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</span>
         `;
         listEl.appendChild(btn);
       });
