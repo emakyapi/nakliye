@@ -138,14 +138,47 @@
       
       <!-- Başlık -->
       <div class="flex items-center justify-between mb-3">
-        <div class="flex items-center gap-2">
-          <div class="w-8 h-8 rounded-lg bg-navy-900 flex items-center justify-center text-white shadow-sm">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
+        <div class="flex items-center gap-2.5">
+          <div class="w-16 h-9 rounded-xl bg-navy-900 flex items-center justify-center text-white shadow-sm px-1.5 shrink-0">
+            <!-- Paylaşılan Referans Görsele Uygun Uzun 13.60 Dorseli Yüksek Tavanlı TIR Silüeti -->
+            <svg class="w-14 h-7" viewBox="0 0 120 38" fill="none">
+              <!-- Uzun Kapalı Dorse Kasası -->
+              <rect x="2" y="4" width="82" height="20" rx="1.8" fill="#F8FAFC" />
+              <!-- Dorse Alt Şasi & Yan Koruma Barı -->
+              <rect x="4" y="24.5" width="76" height="2.2" rx="0.8" fill="#94A3B8" />
+              <rect x="33" y="27.2" width="24" height="1.6" rx="0.6" fill="#CBD5E1" />
+              <!-- Dorse Destek Ayağı -->
+              <rect x="59" y="24.5" width="2.2" height="7.5" fill="#94A3B8" />
+              <!-- Çekici Alt Şasi & Yakıt Tankı -->
+              <path d="M76 25.5H114V29H76V25.5Z" fill="#CBD5E1" />
+              <!-- Yüksek Tavanlı Avrupa Çekici Kabini -->
+              <path d="M87 5.5C87 4.4 87.9 3.5 89 3.5H103.5C105.2 3.5 106.7 4.5 107.4 6L113.5 16.5C114.2 17.7 114.6 19.1 114.6 20.5V26.5H87V5.5Z" fill="#E2E8F0" />
+              <!-- Çekici Yan Cam & Ön Cam -->
+              <path d="M97 8.5H104.8L109.2 15.8H97V8.5Z" fill="#0A192F" />
+              <!-- Çekici Ön Izgara & Far Detayı -->
+              <rect x="112" y="21" width="2.6" height="3.5" rx="0.6" fill="#38BDF8" />
+              <!-- 3 Dorse Dingili Tekerlekleri (Jantlı) -->
+              <g>
+                <circle cx="13" cy="31" r="4.3" fill="#06101E" stroke="#E2E8F0" stroke-width="1.3" />
+                <circle cx="13" cy="31" r="1.6" fill="#94A3B8" />
+                <circle cx="22.5" cy="31" r="4.3" fill="#06101E" stroke="#E2E8F0" stroke-width="1.3" />
+                <circle cx="22.5" cy="31" r="1.6" fill="#94A3B8" />
+                <circle cx="32" cy="31" r="4.3" fill="#06101E" stroke="#E2E8F0" stroke-width="1.3" />
+                <circle cx="32" cy="31" r="1.6" fill="#94A3B8" />
+              </g>
+              <!-- Çekici Arka ve Ön Tekerlekler (Jantlı) -->
+              <g>
+                <circle cx="77" cy="31" r="4.5" fill="#06101E" stroke="#E2E8F0" stroke-width="1.4" />
+                <circle cx="77" cy="31" r="1.7" fill="#94A3B8" />
+                <circle cx="106.5" cy="31" r="4.5" fill="#06101E" stroke="#E2E8F0" stroke-width="1.4" />
+                <circle cx="106.5" cy="31" r="1.7" fill="#94A3B8" />
+              </g>
             </svg>
           </div>
-          <h1 class="text-sm font-bold text-navy-900 tracking-tight">Nakliye & Rota Hesaplama</h1>
+          <div>
+            <h1 class="text-sm font-bold text-navy-900 tracking-tight leading-tight">Nakliye & Rota Hesaplama</h1>
+            <span class="text-[10px] font-medium text-slate-400 block">27 Ton Standart TIR Navlun</span>
+          </div>
         </div>
         <span id="pickModeBadge" onclick="togglePickMode()" title="Haritaya tıklayarak seçilecek noktayı değiştir" class="cursor-pointer text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 transition hover:bg-emerald-100">
           Harita: Başlangıç Seç
@@ -249,35 +282,62 @@
         </div>
 
         <!-- Tahmini Nakliye Fiyatı (Teklif Tutarı) -->
-        <div class="bg-navy-900 text-white rounded-xl p-3.5 shadow-md flex items-center justify-between">
-          <div>
-            <span class="text-[11px] font-medium text-slate-300 block">Tahmini Nakliye Fiyatı</span>
-            <div class="flex items-baseline gap-1 mt-0.5">
-              <span id="priceDisplay" class="text-2xl font-extrabold tracking-tight">0,00</span>
-              <span class="text-sm font-bold text-emerald-400">₺</span>
+        <div class="bg-navy-900 text-white rounded-xl p-3.5 shadow-md flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-medium text-slate-300 block">Tahmini Nakliye Fiyatı</span>
+              <div class="flex items-baseline gap-1 mt-0.5">
+                <span id="priceDisplay" class="text-2xl font-extrabold tracking-tight">0,00</span>
+                <span class="text-sm font-bold text-emerald-400">₺</span>
+                <span class="text-[10px] font-semibold text-slate-400 ml-0.5">+ KDV</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                onclick="openGoogleMapsRoute()"
+                title="Google Haritalar'da Aç"
+                class="p-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition active:scale-95"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onclick="copyQuoteSummary()"
+                class="px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition active:scale-95 flex items-center gap-1.5"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                <span>Kopyala</span>
+              </button>
             </div>
           </div>
-          <div class="flex items-center gap-1.5">
-            <button
-              type="button"
-              onclick="openGoogleMapsRoute()"
-              title="Google Haritalar'da Aç"
-              class="p-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition active:scale-95"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+
+          <!-- TIR Ton Başı Birim Fiyatı (Toplam / 27 Ton) -->
+          <div class="pt-2 border-t border-white/15 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <svg class="w-11 h-4 text-emerald-400 shrink-0" viewBox="0 0 120 38" fill="none">
+                <rect x="2" y="4" width="82" height="20" rx="1.8" fill="currentColor" />
+                <rect x="4" y="24.5" width="76" height="2.2" rx="0.8" fill="currentColor" fill-opacity="0.7" />
+                <rect x="59" y="24.5" width="2.2" height="7.5" fill="currentColor" fill-opacity="0.7" />
+                <path d="M76 25.5H114V29H76V25.5Z" fill="currentColor" fill-opacity="0.8" />
+                <path d="M87 5.5C87 4.4 87.9 3.5 89 3.5H103.5C105.2 3.5 106.7 4.5 107.4 6L113.5 16.5C114.2 17.7 114.6 19.1 114.6 20.5V26.5H87V5.5Z" fill="currentColor" />
+                <path d="M97 8.5H104.8L109.2 15.8H97V8.5Z" fill="#0A192F" />
+                <circle cx="13" cy="31" r="4.3" fill="#0A192F" stroke="currentColor" stroke-width="1.5" />
+                <circle cx="22.5" cy="31" r="4.3" fill="#0A192F" stroke="currentColor" stroke-width="1.5" />
+                <circle cx="32" cy="31" r="4.3" fill="#0A192F" stroke="currentColor" stroke-width="1.5" />
+                <circle cx="77" cy="31" r="4.5" fill="#0A192F" stroke="currentColor" stroke-width="1.6" />
+                <circle cx="106.5" cy="31" r="4.5" fill="#0A192F" stroke="currentColor" stroke-width="1.6" />
               </svg>
-            </button>
-            <button
-              type="button"
-              onclick="copyQuoteSummary()"
-              class="px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition active:scale-95 flex items-center gap-1.5"
-            >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-              </svg>
-              <span>Kopyala</span>
-            </button>
+              <span class="text-[11px] font-medium text-slate-300">TIR (27 Ton) Birim Fiyatı</span>
+            </div>
+            <div class="flex items-baseline gap-1">
+              <span id="tonPriceDisplay" class="text-sm font-extrabold text-emerald-400">0,00</span>
+              <span class="text-[11px] font-bold text-slate-200">TL/TON + KDV</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1565,7 +1625,14 @@
 
     function calculatePrice() {
       const totalPrice = computePriceForKm(currentDistanceKm);
+      const perTonPrice = totalPrice / 27;
+
       document.getElementById('priceDisplay').textContent = totalPrice.toLocaleString('tr-TR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+
+      document.getElementById('tonPriceDisplay').textContent = perTonPrice.toLocaleString('tr-TR', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       });
@@ -1581,7 +1648,8 @@
 
     function copyQuoteSummary() {
       const priceText = document.getElementById('priceDisplay').textContent;
-      const summary = `Nakliye Teklifi | ${startPoint.name} -> ${endPoint.name} | Mesafe: ${currentDistanceKm} km | Tahmini Fiyat: ${priceText} TL`;
+      const tonPriceText = document.getElementById('tonPriceDisplay').textContent;
+      const summary = `Nakliye Teklifi | ${startPoint.name} -> ${endPoint.name} | Mesafe: ${currentDistanceKm} km | TIR Toplam: ${priceText} TL + KDV | Tonaj Birim: ${tonPriceText} TL/TON + KDV`;
 
       const textarea = document.createElement('textarea');
       textarea.value = summary;
