@@ -766,12 +766,16 @@
         showToast('Konumunuz algılanıyor...');
       }
 
-      const applyDetectedEnd = async (lat, lng, fallbackLabel = '') => {
-      if (!manualClick && userManuallyChangedEnd) return;
-      const resolvedName = fallbackLabel || (await reverseGeocodeName(lat, lng));
-      // Kullanıcı zaten Emak Yapı'nın hemen yanındaysa (ör. Ankara merkez) manuel tıklama yoksa Bodrum'u koru
-      const distFromStart = estimateRoadDistanceKm(startPoint.lat, startPoint.lng, lat, lng);
-      if (!manualClick && distFromStart < 15) return;
+      const applyDetectedEnd = async (lat, lng, fallbackLabel = '', isExactGps = false) => {
+        if (!manualClick && userManuallyChangedEnd) return;
+        const resolvedName = fallbackLabel || (await reverseGeocodeName(lat, lng));
+
+        // Konum izni verilmediyse (sadece kaba IP tahmini) ve Emak Yapı'nın hemen yanındaysa Bodrum'u koru;
+        // Konum izni verildiyse (isExactGps = true) Ankara'da olsa bile bulunduğu konumu varış yap!
+        if (!manualClick && !isExactGps) {
+          const distFromStart = estimateRoadDistanceKm(startPoint.lat, startPoint.lng, lat, lng);
+          if (distFromStart < 20) return;
+        }
 
         setLocation('end', {
           name: `${resolvedName} (Konumunuz)`,
@@ -784,17 +788,17 @@
         }
       };
 
-      // 1. Önce tarayıcı GPS/Wi-Fi konumunu dene
+      // 1. Tarayıcı GPS/Wi-Fi konum izni verildiyse (Ankara dahil) doğrudan bulunduğu konumu uygula
       if ('geolocation' in navigator) {
         navigator.geolocation.getCurrentPosition(
           async (pos) => {
-            await applyDetectedEnd(pos.coords.latitude, pos.coords.longitude);
+            await applyDetectedEnd(pos.coords.latitude, pos.coords.longitude, '', true);
           },
           async () => {
             // 2. İzin verilmezse sessiz IP şehir tespitine geç
             await fallbackIpLocation(applyDetectedEnd, manualClick);
           },
-          { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
+          { enableHighAccuracy: true, timeout: 7000, maximumAge: 60000 }
         );
       } else {
         await fallbackIpLocation(applyDetectedEnd, manualClick);
@@ -808,7 +812,7 @@
           const data = await res.json();
           if (data && data.country_code === 'TR' && data.latitude && data.longitude) {
             const cityLabel = data.city || data.region || 'Konumunuz';
-            await applyCallback(Number(data.latitude), Number(data.longitude), cityLabel);
+            await applyCallback(Number(data.latitude), Number(data.longitude), cityLabel, false);
             return;
           }
         }
