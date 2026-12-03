@@ -28,7 +28,7 @@
           }
         }
       }
-    }
+    };
   </script>
   <style>
     html, body {
@@ -120,26 +120,32 @@
     </button>
   </div>
 
-  <!-- Sol Üst Kompakt Yüzen Kontrol Paneli (Mobil Harita Dostu) -->
-  <div style="z-index: 30;" class="fixed top-2.5 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-auto sm:w-[375px] flex flex-col gap-2 pointer-events-none">
-    <div id="mainControlCard" class="bg-white/95 backdrop-blur-md rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-200/80 p-3 sm:p-3.5 pointer-events-auto transition-all duration-200 max-h-[88vh] overflow-y-auto thin-scroll">
-      
-      <!-- Üst Başlık Satırı (Kurumsal Düz Vektör EMAK Logosu + Başlık) -->
+  <!-- Sol Üst Yüzen Kompakt Kontrol Paneli -->
+  <div class="fixed top-2.5 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-auto sm:w-[372px] z-20 pointer-events-none">
+    <div id="mainControlCard" class="pointer-events-auto bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-2xl shadow-slate-900/15 p-3.5 sm:p-4 max-h-[88vh] overflow-y-auto thin-scroll">
+
+      <!-- Üst Başlık Satırı (EMAK Logosu + Başlık) -->
       <div class="flex items-center justify-between gap-2 mb-2.5">
         <div class="flex items-center gap-2.5 min-w-0">
-          <!-- EMAK Kurumsal Vektör Logo (Harici dosya gerektirmez, doğrudan SVG) -->
-          <div class="w-10 h-10 rounded-lg overflow-hidden shadow-sm border border-slate-200/90 bg-white shrink-0" title="Emak Yapı">
-            <svg class="w-full h-full block" viewBox="0 0 100 100" fill="none">
+          <!-- EMAK Kurumsal Logo (Yönetici/Harici yoksa düzeltilmiş SVG gösterir) -->
+          <div class="w-10 h-10 rounded-lg overflow-hidden shadow-sm border border-slate-200/90 bg-white shrink-0 relative" title="Emak Yapı">
+            <img
+              id="headerBrandLogoImg"
+              alt="Emak Yapı"
+              class="hidden w-full h-full object-contain block"
+              onerror="handleBrandLogoError(this)"
+            />
+            <svg id="headerBrandLogoSvg" class="w-full h-full block" viewBox="0 0 100 100" fill="none">
               <rect x="0" y="0" width="100" height="100" fill="#FFFFFF" />
               <!-- Üst & Sağ Açık Gri Çerçeve -->
               <polygon points="7,0 100,0 100,93 90,83 90,10 17,10" fill="#A6A8AB" />
               <!-- Sol & Alt Koyu Lacivert Çerçeve -->
               <polygon points="0,6 10,16 10,90 83,90 93,100 0,100" fill="#1D154E" />
-              <!-- Üst Satır: EM (Koyu Lacivert #1D154E) -->
-              <path d="M17 20H41V25.5H23.5V30.5H37.5V35.5H23.5V41H41.5V46.5H17V20Z" fill="#1D154E" />
-              <path d="M49 20H56.5L66 34.5L75.5 20H83V46.5H76.5V29.5L66 44.5L55.5 29.5V46.5H49V20Z" fill="#1D154E" />
-              <!-- Alt Satır: Λ (Çizgisiz A) ve K (Açık Gri #D1D3D4) -->
-              <path d="M17 81L29 54.5H35L47 81H40L32 62.5L24 81H17Z" fill="#D1D3D4" />
+              <!-- Üst Satır: Orijinal Geniş E ve M (#1D154E) -->
+              <path d="M16.5 20H41.5V25.5H23V30.5H36V35.5H23V41H41.5V46.5H16.5V20Z" fill="#1D154E" />
+              <path d="M49.5 20H57L66.5 34.5L76 20H83.5V46.5H77V29.5L66.5 44.5L56 29.5V46.5H49.5V20Z" fill="#1D154E" />
+              <!-- Alt Satır: Λ (Çizgisiz A) ve K (#D1D3D4) -->
+              <path d="M16.5 81L29 54.5H35L47.5 81H40.5L32 62.5L23.5 81H16.5Z" fill="#D1D3D4" />
               <path d="M55.5 54.5H62V66.5L75 54.5H83.5L68.8 67.2L84 81H75.2L62 68.8V81H55.5V54.5Z" fill="#D1D3D4" />
             </svg>
           </div>
@@ -314,7 +320,7 @@
             <div id="routeAlternativesList" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto thin-scroll"></div>
           </div>
 
-          <!-- Maliyet Kırılımı (Rotalardan Ayrışan Koyu Lacivert Kontrast Kart) -->
+          <!-- Maliyet Kırılımı -->
           <div class="bg-navy-900 text-white border border-slate-700/80 rounded-xl p-3 shadow-inner flex flex-col gap-1.5 text-[11px]">
             <div class="flex items-center justify-between text-slate-300">
               <span>Yol & Yakıt Navlun Bedeli</span>
@@ -330,7 +336,7 @@
             <div class="pt-1.5 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-400">
               <span class="flex items-center gap-1.5">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                <span>Kümülatif Barem & KGM 4. Sınıf</span>
+                <span>Güncel Pompa & KGM 4. Sınıf Bazlı</span>
               </span>
               <span id="liveFuelDateText" class="font-medium text-slate-300"></span>
             </div>
@@ -351,9 +357,9 @@
               <rect x="0" y="0" width="100" height="100" fill="#FFFFFF" />
               <polygon points="7,0 100,0 100,93 90,83 90,10 17,10" fill="#A6A8AB" />
               <polygon points="0,6 10,16 10,90 83,90 93,100 0,100" fill="#1D154E" />
-              <path d="M17 20H41V25.5H23.5V30.5H37.5V35.5H23.5V41H41.5V46.5H17V20Z" fill="#1D154E" />
-              <path d="M49 20H56.5L66 34.5L75.5 20H83V46.5H76.5V29.5L66 44.5L55.5 29.5V46.5H49V20Z" fill="#1D154E" />
-              <path d="M17 81L29 54.5H35L47 81H40L32 62.5L24 81H17Z" fill="#D1D3D4" />
+              <path d="M16.5 20H41.5V25.5H23V30.5H36V35.5H23V41H41.5V46.5H16.5V20Z" fill="#1D154E" />
+              <path d="M49.5 20H57L66.5 34.5L76 20H83.5V46.5H77V29.5L66.5 44.5L56 29.5V46.5H49.5V20Z" fill="#1D154E" />
+              <path d="M16.5 81L29 54.5H35L47.5 81H40.5L32 62.5L23.5 81H16.5Z" fill="#D1D3D4" />
               <path d="M55.5 54.5H62V66.5L75 54.5H83.5L68.8 67.2L84 81H75.2L62 68.8V81H55.5V54.5Z" fill="#D1D3D4" />
             </svg>
           </div>
@@ -374,16 +380,17 @@
           />
           <p id="adminLoginError" class="hidden text-[11px] font-semibold text-rose-600 mt-1.5">Hatalı şifre girdiniz.</p>
         </div>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-navy-900 hover:bg-navy-850 text-xs font-bold text-white shadow-md transition">
-          Giriş Yap
-        </button>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="closeAdminLoginModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">İptal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-850 text-xs font-bold text-white shadow-sm">Giriş Yap</button>
+        </div>
       </form>
     </div>
   </div>
 
-  <!-- Yönetici Ayar Paneli -->
+  <!-- Yönetici Ayarları Modalı -->
   <div id="adminModal" style="z-index: 10000;" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
       <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2.5">
           <div class="w-7 h-7 rounded overflow-hidden bg-white shrink-0">
@@ -391,19 +398,22 @@
               <rect x="0" y="0" width="100" height="100" fill="#FFFFFF" />
               <polygon points="7,0 100,0 100,93 90,83 90,10 17,10" fill="#A6A8AB" />
               <polygon points="0,6 10,16 10,90 83,90 93,100 0,100" fill="#1D154E" />
-              <path d="M17 20H41V25.5H23.5V30.5H37.5V35.5H23.5V41H41.5V46.5H17V20Z" fill="#1D154E" />
-              <path d="M49 20H56.5L66 34.5L75.5 20H83V46.5H76.5V29.5L66 44.5L55.5 29.5V46.5H49V20Z" fill="#1D154E" />
-              <path d="M17 81L29 54.5H35L47 81H40L32 62.5L24 81H17Z" fill="#D1D3D4" />
+              <path d="M16.5 20H41.5V25.5H23V30.5H36V35.5H23V41H41.5V46.5H16.5V20Z" fill="#1D154E" />
+              <path d="M49.5 20H57L66.5 34.5L76 20H83.5V46.5H77V29.5L66.5 44.5L56 29.5V46.5H49.5V20Z" fill="#1D154E" />
+              <path d="M16.5 81L29 54.5H35L47.5 81H40.5L32 62.5L23.5 81H16.5Z" fill="#D1D3D4" />
               <path d="M55.5 54.5H62V66.5L75 54.5H83.5L68.8 67.2L84 81H75.2L62 68.8V81H55.5V54.5Z" fill="#D1D3D4" />
             </svg>
           </div>
-          <h2 class="text-sm font-bold tracking-tight">Emak Yapı • Yönetici Ayar Paneli</h2>
+          <div>
+            <h2 class="text-sm font-bold">Emak Yapı • Yönetici Ayar Konsolu</h2>
+            <p class="text-[11px] text-slate-300">Kümülatif Barem, KGM 4. Sınıf Tarifeleri & Logo</p>
+          </div>
         </div>
-        <div class="flex items-center gap-1">
-          <button type="button" onclick="lockAdminSession()" title="Oturumu Kilitle" class="text-xs font-semibold text-amber-300 hover:text-amber-200 px-2 py-1 rounded-lg hover:bg-white/10 transition">
-            Kilitle ve Çık
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="lockAdminSession()" title="Oturumu Kilitle" class="text-[11px] font-semibold bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg text-slate-200">
+            Kilitle
           </button>
-          <button type="button" onclick="closeAdminModal()" class="text-slate-300 hover:text-white p-1 rounded-lg">
+          <button type="button" onclick="closeAdminModal()" class="text-slate-300 hover:text-white p-1">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
           </button>
         </div>
@@ -531,15 +541,38 @@
           </div>
         </div>
 
-        <!-- 3. Yönetici Şifresi Güncelleme -->
-        <div class="pt-3 border-t border-slate-100">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">3. Yönetici Şifresi</h3>
-          <input
-            id="adminNewPassword"
-            type="password"
-            placeholder="Yeni şifre belirleyin (değiştirmek istemiyorsanız boş bırakın)"
-            class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-navy-900"
-          />
+        <!-- 3. Kurumsal Logo & 4. Yönetici Şifresi -->
+        <div class="pt-3 border-t border-slate-100 flex flex-col gap-3">
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">3. Kurumsal Logo Görseli (Opsiyonel)</h3>
+            <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              <input
+                id="adminLogoFileInput"
+                type="file"
+                accept="image/png, image/jpeg, image/webp, image/svg+xml"
+                onchange="handleAdminLogoUpload(event)"
+                class="block w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-navy-900 file:text-white hover:file:bg-navy-850 cursor-pointer"
+              />
+              <button
+                type="button"
+                onclick="clearCustomLogo()"
+                class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-semibold text-slate-600 shrink-0"
+              >
+                Sıfırla
+              </button>
+            </div>
+            <span class="text-[10px] text-slate-400 block mt-1">Harici olarak GitHub klasörüne <strong>logo.png</strong>, <strong>logo.jpg</strong> veya <strong>logo.jpeg</strong> koyarak da kullanabilirsiniz.</span>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">4. Yönetici Şifresi</h3>
+            <input
+              id="adminNewPassword"
+              type="password"
+              placeholder="Yeni şifre belirleyin (değiştirmek istemiyorsanız boş bırakın)"
+              class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-navy-900"
+            />
+          </div>
         </div>
       </div>
 
@@ -603,6 +636,7 @@
       },
       sheetApiUrl: '',
       googleApiKey: 'AIzaSyCAM5L2MMbMT0Qn4bCvo-5Q_3BdS0KgSQA',
+      customLogoDataUrl: '',
       adminPassword: '1234',
       lastFuelSync: ''
     };
@@ -715,8 +749,64 @@
     // =========================================================================
     // 2. UYGULAMA BAŞLATMA VE KOMPAKT ÇEKMECE KONTROLÜ
     // =========================================================================
+    function applyBrandLogo() {
+      const imgEl = document.getElementById('headerBrandLogoImg');
+      const svgEl = document.getElementById('headerBrandLogoSvg');
+      if (!imgEl || !svgEl) return;
+
+      if (appSettings.customLogoDataUrl) {
+        imgEl.dataset.fallbackStep = '99';
+        svgEl.classList.add('hidden');
+        imgEl.classList.remove('hidden');
+        imgEl.src = appSettings.customLogoDataUrl;
+      } else {
+        imgEl.dataset.fallbackStep = '0';
+        svgEl.classList.add('hidden');
+        imgEl.classList.remove('hidden');
+        imgEl.src = 'logo.png';
+      }
+    }
+
+    function handleBrandLogoError(imgEl) {
+      const step = parseInt(imgEl.dataset.fallbackStep || '0', 10);
+      if (step === 0) {
+        imgEl.dataset.fallbackStep = '1';
+        imgEl.src = 'logo.jpg';
+      } else if (step === 1) {
+        imgEl.dataset.fallbackStep = '2';
+        imgEl.src = 'logo.jpeg';
+      } else {
+        imgEl.classList.add('hidden');
+        const svgEl = document.getElementById('headerBrandLogoSvg');
+        if (svgEl) svgEl.classList.remove('hidden');
+      }
+    }
+
+    function handleAdminLogoUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        appSettings.customLogoDataUrl = e.target.result;
+        persistSettings();
+        applyBrandLogo();
+        showToast('Orijinal EMAK logosu yüklendi.');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearCustomLogo() {
+      appSettings.customLogoDataUrl = '';
+      const input = document.getElementById('adminLogoFileInput');
+      if (input) input.value = '';
+      persistSettings();
+      applyBrandLogo();
+      showToast('Varsayılan EMAK logosuna dönüldü.');
+    }
+
     async function initApp() {
       checkAdminUrlVisibility();
+      applyBrandLogo();
       updateFuelDateBadge();
 
       document.getElementById('startInput').value = startPoint.name;
@@ -738,7 +828,7 @@
       const params = new URLSearchParams(window.location.search);
       const isAdminParam = params.get('yonetici') === '1' || params.get('admin') === '1';
       const wrap = document.getElementById('adminTriggerWrap');
-      if (isAdminParam) {
+      if (wrap && isAdminParam) {
         wrap.classList.remove('hidden');
         wrap.classList.add('flex');
       }
@@ -747,6 +837,7 @@
     function toggleMobileCardCollapse() {
       const body = document.getElementById('mobileCardBody');
       const icon = document.getElementById('mobileCollapseIcon');
+      if (!body || !icon) return;
       const isHidden = body.classList.contains('hidden');
       if (isHidden) {
         body.classList.remove('hidden');
@@ -762,6 +853,7 @@
       const drawer = document.getElementById('detailsDrawer');
       const label = document.getElementById('drawerToggleLabel');
       const chevron = document.getElementById('drawerChevron');
+      if (!drawer || !label || !chevron) return;
       const isHidden = drawer.classList.contains('hidden');
       if (isHidden) {
         drawer.classList.remove('hidden');
@@ -779,6 +871,7 @@
     // 3. HARİTA MOTORLARI (LEAFLET & GOOGLE MAPS)
     // =========================================================================
     function initLeafletMap() {
+      if (typeof L === 'undefined') return;
       mapEngine = 'leaflet';
       leafletMap = L.map('map', {
         zoomControl: true,
@@ -834,7 +927,7 @@
 
     function loadGoogleMapsScript(apiKey) {
       if (window.google && window.google.maps) {
-        initGoogleMap();
+        window.initGoogleMap();
         return;
       }
       window.gm_authFailure = function () {
@@ -947,6 +1040,7 @@
       ['start', 'end'].forEach((type) => {
         const input = document.getElementById(`${type}Input`);
         const box = document.getElementById(`${type}Suggestions`);
+        if (!input || !box) return;
 
         input.addEventListener('input', () => {
           const q = input.value.trim();
@@ -967,10 +1061,12 @@
 
       document.addEventListener('click', (e) => {
         if (!e.target.closest('#startInput') && !e.target.closest('#startSuggestions')) {
-          document.getElementById('startSuggestions').classList.add('hidden');
+          const sBox = document.getElementById('startSuggestions');
+          if (sBox) sBox.classList.add('hidden');
         }
         if (!e.target.closest('#endInput') && !e.target.closest('#endSuggestions')) {
-          document.getElementById('endSuggestions').classList.add('hidden');
+          const eBox = document.getElementById('endSuggestions');
+          if (eBox) eBox.classList.add('hidden');
         }
       });
     }
@@ -1039,6 +1135,7 @@
 
     async function searchLocations(type, query) {
       const box = document.getElementById(`${type}Suggestions`);
+      if (!box) return;
       const norm = query.toLocaleLowerCase('tr-TR');
 
       const localMatches = TR_CITIES
@@ -1140,9 +1237,11 @@
 
     function clearInput(type) {
       const input = document.getElementById(`${type}Input`);
+      if (!input) return;
       input.value = '';
       input.focus();
-      document.getElementById(`${type}Suggestions`).classList.add('hidden');
+      const box = document.getElementById(`${type}Suggestions`);
+      if (box) box.classList.add('hidden');
     }
 
     function swapLocations() {
@@ -1158,6 +1257,7 @@
     function activatePinPick(mode) {
       pickMode = mode;
       const badge = document.getElementById('pickModeBadge');
+      if (!badge) return;
       if (mode === 'start') {
         badge.textContent = 'Harita: Başlangıç';
         badge.className = 'cursor-pointer text-[10px] font-semibold px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 transition hover:bg-emerald-100 whitespace-nowrap';
@@ -1455,6 +1555,7 @@
       document.getElementById('tollPerKmOtoyol').value = appSettings.tolls.otoyolPerKmGross;
       document.getElementById('adminSheetUrl').value = '';
       document.getElementById('adminGoogleApiKey').value = '';
+      clearCustomLogo();
       calculatePrice();
       renderRouteAlternatives();
       showToast('Varsayılan kümülatif ayarlara dönüldü.');
@@ -1541,15 +1642,8 @@
           uniqueHighways.includes('O-2')
         );
 
-      let crossesBosphorus = false;
       if (Array.isArray(coords) && coords.length > 1) {
-        let hasWest = false;
-        let hasEast = false;
         for (const c of coords) {
-          if (c.lat > 40.95 && c.lat < 41.30) {
-            if (c.lng < 29.02) hasWest = true;
-            if (c.lng > 29.09) hasEast = true;
-          }
           if (Math.abs(c.lat - 41.2036) < 0.018 && Math.abs(c.lng - 29.1105) < 0.025) {
             usesThirdBridge = true;
             usesForbiddenTirBridge = false;
@@ -1565,7 +1659,6 @@
             usesCanakkale = true;
           }
         }
-        crossesBosphorus = hasWest && hasEast;
       }
 
       if (usesThirdBridge && !uniqueHighways.includes('O-7')) {
@@ -1613,7 +1706,6 @@
         usesCanakkale,
         usesForbiddenTirBridge,
         hasToll,
-        crossesBosphorus,
         netTollCost,
         tollSummaryText: tollItems.length > 0 ? tollItems.join(' + ') : 'Ücretli geçiş tespit edilmedi'
       };
@@ -1931,6 +2023,7 @@
       const wrap = document.getElementById('routeAlternativesWrap');
       const listEl = document.getElementById('routeAlternativesList');
       const countBadge = document.getElementById('routeCountBadge');
+      if (!wrap || !listEl || !countBadge) return;
 
       if (availableRoutes.length <= 1) {
         wrap.classList.add('hidden');
@@ -2168,6 +2261,7 @@
     let toastTimeout = null;
     function showToast(msg) {
       const el = document.getElementById('toast');
+      if (!el) return;
       el.textContent = msg;
       el.classList.remove('opacity-0');
       el.classList.add('opacity-100');
@@ -2178,7 +2272,11 @@
       }, 3000);
     }
 
-    window.onload = initApp;
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
   </script>
 </body>
 </html>
