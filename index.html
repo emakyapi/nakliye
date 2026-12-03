@@ -210,15 +210,26 @@
                 type="text"
                 autocomplete="off"
                 placeholder="Varış noktası (Şehir, şantiye, firma...)"
-                class="w-full pl-9 pr-14 py-2.5 text-xs sm:text-[13px] font-bold bg-white border-2 border-slate-300/90 rounded-xl text-navy-900 placeholder-slate-400 shadow-xs focus:outline-none focus:border-navy-900 focus:ring-2 focus:ring-navy-900/15 transition"
+                class="w-full pl-9 pr-20 py-2.5 text-xs sm:text-[13px] font-bold bg-white border-2 border-slate-300/90 rounded-xl text-navy-900 placeholder-slate-400 shadow-xs focus:outline-none focus:border-navy-900 focus:ring-2 focus:ring-navy-900/15 transition"
               />
               <button
                 type="button"
                 onclick="clearInput('end')"
                 title="Temizle"
-                class="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 p-1 transition"
+                class="absolute right-14 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 p-1 transition"
               >
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+              <button
+                type="button"
+                onclick="detectVisitorLocation(true)"
+                title="Konumumu Varış Noktası Yap"
+                class="absolute right-8 top-1/2 -translate-y-1/2 text-blue-700 bg-blue-50 hover:bg-blue-100 p-1.5 rounded-lg transition"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="3" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3m10-10h-3M5 12H2" />
+                </svg>
               </button>
               <button
                 type="button"
@@ -652,12 +663,13 @@
     let leafletRouteLayers = [];
 
     let startPoint = { name: 'Emak Yapı Malzemeleri (Ostim, Ankara)', lat: 39.9744, lng: 32.7358 };
-    let endPoint = { name: 'Samsun', lat: 41.2867, lng: 36.3300 };
+    let endPoint = { name: 'Bodrum, Muğla', lat: 37.0344, lng: 27.4305 };
     let pickMode = 'start';
     let currentDistanceKm = 0;
     let availableRoutes = [];
     let selectedRouteIndex = 0;
     let tempBarems = [];
+    let userManuallyChangedEnd = false;
 
     const TR_CITIES = [
       { name: 'Emak Yapı Malzemeleri (Ostim, Ankara)', lat: 39.9744, lng: 32.7358 },
@@ -686,6 +698,7 @@
       { name: 'Denizli', lat: 37.7765, lng: 29.0864 },
       { name: 'Sakarya', lat: 40.7569, lng: 30.3783 },
       { name: 'Tekirdağ (Çerkezköy)', lat: 41.2858, lng: 28.0003 },
+      { name: 'Bodrum, Muğla', lat: 37.0344, lng: 27.4305 },
       { name: 'Muğla', lat: 37.2153, lng: 28.3636 },
       { name: 'Eskişehir', lat: 39.7767, lng: 30.5206 },
       { name: 'Mardin', lat: 37.3212, lng: 40.7245 },
@@ -746,7 +759,68 @@
     }
 
     // =========================================================================
-    // 2. UYGULAMA BAŞLATMA VE KOMPAKT ÇEKMECE KONTROLÜ
+    // 2. ZİYARETÇİ KONUMUNU OTOMATİK BİTİŞ NOKTASI YAPMA
+    // =========================================================================
+    async function detectVisitorLocation(manualClick = false) {
+      if (manualClick) {
+        showToast('Konumunuz algılanıyor...');
+      }
+
+      const applyDetectedEnd = async (lat, lng, fallbackLabel = '') => {
+      if (!manualClick && userManuallyChangedEnd) return;
+      const resolvedName = fallbackLabel || (await reverseGeocodeName(lat, lng));
+      // Kullanıcı zaten Emak Yapı'nın hemen yanındaysa (ör. Ankara merkez) manuel tıklama yoksa Bodrum'u koru
+      const distFromStart = estimateRoadDistanceKm(startPoint.lat, startPoint.lng, lat, lng);
+      if (!manualClick && distFromStart < 15) return;
+
+        setLocation('end', {
+          name: `${resolvedName} (Konumunuz)`,
+          lat,
+          lng
+        }, true);
+
+        if (manualClick) {
+          showToast(`Varış noktası konumunuza ayarlandı: ${resolvedName}`);
+        }
+      };
+
+      // 1. Önce tarayıcı GPS/Wi-Fi konumunu dene
+      if ('geolocation' in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            await applyDetectedEnd(pos.coords.latitude, pos.coords.longitude);
+          },
+          async () => {
+            // 2. İzin verilmezse sessiz IP şehir tespitine geç
+            await fallbackIpLocation(applyDetectedEnd, manualClick);
+          },
+          { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
+        );
+      } else {
+        await fallbackIpLocation(applyDetectedEnd, manualClick);
+      }
+    }
+
+    async function fallbackIpLocation(applyCallback, manualClick) {
+      try {
+        const res = await fetch('https://ipapi.co/json/');
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.country_code === 'TR' && data.latitude && data.longitude) {
+            const cityLabel = data.city || data.region || 'Konumunuz';
+            await applyCallback(Number(data.latitude), Number(data.longitude), cityLabel);
+            return;
+          }
+        }
+      } catch (e) {}
+
+      if (manualClick) {
+        showToast('Konum izni alınamadı; tarayıcı ayarlarından konum izni verebilirsiniz.');
+      }
+    }
+
+    // =========================================================================
+    // 3. UYGULAMA BAŞLATMA VE KOMPAKT ÇEKMECE KONTROLÜ
     // =========================================================================
     function applyBrandLogo() {
       const imgEl = document.getElementById('headerBrandLogoImg');
@@ -819,6 +893,7 @@
       }
 
       await calculateRoute();
+      detectVisitorLocation(false);
       await syncFromCentralSheet();
       fetchLiveFuelPrice(false);
     }
@@ -867,7 +942,7 @@
     }
 
     // =========================================================================
-    // 3. HARİTA MOTORLARI (LEAFLET & GOOGLE MAPS)
+    // 4. HARİTA MOTORLARI (LEAFLET & GOOGLE MAPS)
     // =========================================================================
     function initLeafletMap() {
       if (typeof L === 'undefined') return;
@@ -877,7 +952,6 @@
         attributionControl: true
       }).setView([39.2, 35.2], 6);
 
-      // Engelsiz yüksek çözünürlüklü Carto Voyager harita katmanı
       L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
         maxZoom: 19,
         subdomains: 'abcd',
@@ -908,6 +982,7 @@
       });
 
       leafletEndMarker.on('dragend', async (e) => {
+        userManuallyChangedEnd = true;
         const pos = e.target.getLatLng();
         const label = await reverseGeocodeName(pos.lat, pos.lng);
         setLocation('end', { name: label, lat: pos.lat, lng: pos.lng }, false);
@@ -920,6 +995,7 @@
           setLocation('start', { name: label, lat, lng }, false);
           activatePinPick('end');
         } else {
+          userManuallyChangedEnd = true;
           setLocation('end', { name: label, lat, lng }, false);
           activatePinPick('start');
         }
@@ -1007,6 +1083,7 @@
         });
 
         gEndMarker.addListener('dragend', async (e) => {
+          userManuallyChangedEnd = true;
           const lat = e.latLng.lat();
           const lng = e.latLng.lng();
           const label = await reverseGeocodeName(lat, lng);
@@ -1021,6 +1098,7 @@
             setLocation('start', { name: label, lat, lng }, false);
             activatePinPick('end');
           } else {
+            userManuallyChangedEnd = true;
             setLocation('end', { name: label, lat, lng }, false);
             activatePinPick('start');
           }
@@ -1033,7 +1111,7 @@
     };
 
     // =========================================================================
-    // 4. KONUM ARAMA (PLACES API NEW + NOMINATIM), SEÇİM VE TERS GEOCODING
+    // 5. KONUM ARAMA (PLACES API NEW + NOMINATIM), SEÇİM VE TERS GEOCODING
     // =========================================================================
     function setupSearchInputs() {
       let debounceTimer = null;
@@ -1044,6 +1122,7 @@
         if (!input || !box) return;
 
         input.addEventListener('input', () => {
+          if (type === 'end') userManuallyChangedEnd = true;
           const q = input.value.trim();
           clearTimeout(debounceTimer);
           if (q.length < 2) {
@@ -1183,6 +1262,7 @@
         `;
         btn.onclick = async () => {
           box.classList.add('hidden');
+          if (type === 'end') userManuallyChangedEnd = true;
           if (item.isGooglePlace && item.placeId) {
             const details = await resolveGooglePlaceCoords(item.placeId);
             if (details) {
@@ -1237,6 +1317,7 @@
     }
 
     function clearInput(type) {
+      if (type === 'end') userManuallyChangedEnd = true;
       const input = document.getElementById(`${type}Input`);
       if (!input) return;
       input.value = '';
@@ -1246,6 +1327,7 @@
     }
 
     function swapLocations() {
+      userManuallyChangedEnd = true;
       const temp = { ...startPoint };
       setLocation('start', endPoint);
       setLocation('end', temp);
@@ -1269,7 +1351,7 @@
     }
 
     // =========================================================================
-    // 5. CANLI POMPA MOTORİN FİYATI & MERKEZİ E-TABLO SENKRONİZASYONU
+    // 6. CANLI POMPA MOTORİN FİYATI & MERKEZİ E-TABLO SENKRONİZASYONU
     // =========================================================================
     function updateFuelDateBadge() {
       const dateEl = document.getElementById('liveFuelDateText');
@@ -1377,7 +1459,7 @@
     }
 
     // =========================================================================
-    // 6. YÖNETİCİ PANELİ VE ŞİFRE KONTROLÜ
+    // 7. YÖNETİCİ PANELİ VE ŞİFRE KONTROLÜ
     // =========================================================================
     function openAdminModal() {
       const isAuthed = sessionStorage.getItem(AUTH_SESSION_KEY) === 'true';
@@ -1574,7 +1656,7 @@
     }
 
     // =========================================================================
-    // 7. ROTA, ALTERNATİF OTOYOLLAR VE U DÖNÜŞSÜZ 3. KÖPRÜ (O-7) MOTORU
+    // 8. ROTA, ALTERNATİF OTOYOLLAR VE U DÖNÜŞSÜZ 3. KÖPRÜ (O-7) MOTORU
     // =========================================================================
     function isEuropeanSideOrThrace(pt) {
       const nameNorm = (pt.name || '').toLocaleLowerCase('tr-TR');
@@ -2178,7 +2260,7 @@
     }
 
     // =========================================================================
-    // 8. KÜMÜLATİF BAREM + OTOYOL/KÖPRÜ GEÇİŞ MALİYETİ & YUVARLAMA HESAPLAMA
+    // 9. KÜMÜLATİF BAREM + OTOYOL/KÖPRÜ GEÇİŞ MALİYETİ & YUVARLAMA HESAPLAMA
     // =========================================================================
     function roundToStep(value, step) {
       if (!value || value <= 0) return 0;
@@ -2229,7 +2311,7 @@
     }
 
     // =========================================================================
-    // 9. PAYLAŞIM, GOOGLE MAPS LİNKİ VE BİLDİRİM YARDIMCILARI
+    // 10. PAYLAŞIM, GOOGLE MAPS LİNKİ VE BİLDİRİM YARDIMCILARI
     // =========================================================================
     function openGoogleMapsRoute() {
       const active = availableRoutes[selectedRouteIndex];
