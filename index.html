@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <!-- Leaflet CSS (Yedek Harita) -->
+  <!-- Leaflet CSS (Google Maps API anahtarı girilmediğinde veya kısıtlandığında otomatik devreye giren yedek harita) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script>
     tailwind.config = {
@@ -46,6 +46,7 @@
       height: 100vh;
       z-index: 1;
     }
+    /* Leaflet kontrollerini sağ alta yerleştir */
     .leaflet-top.leaflet-left {
       top: auto !important;
       left: auto !important;
@@ -87,6 +88,16 @@
     }
     .marker-start { background-color: #059669; }
     .marker-end { background-color: #0A192F; }
+    /* Google Places Autocomplete açılır menüsünün kart üstünde görünmesi */
+    .pac-container {
+      z-index: 9999 !important;
+      border-radius: 12px !important;
+      border: 1px solid #e2e8f0 !important;
+      box-shadow: 0 12px 28px rgba(10, 25, 47, 0.15) !important;
+      font-family: 'Inter', sans-serif !important;
+      margin-top: 4px;
+    }
+    /* Kaydırma çubuğu inceltme */
     .thin-scroll::-webkit-scrollbar {
       width: 5px;
     }
@@ -105,12 +116,12 @@
   <div id="map"></div>
 
   <!-- Sağ Üst: Gizli Yönetici Erişim Butonu (Sadece URL'de ?yonetici=1 varsa görünür) -->
-  <div id="adminTriggerWrap" style="z-index: 9999;" class="fixed top-3 right-3 sm:top-4 sm:right-4 hidden items-center gap-2">
+  <div id="adminTriggerWrap" style="z-index: 9999;" class="fixed top-4 right-4 hidden items-center gap-2 pointer-events-auto">
     <button
       type="button"
       onclick="openAdminModal()"
       title="Yönetici Ayarları"
-      class="flex items-center gap-1.5 bg-white/95 hover:bg-white backdrop-blur-md text-navy-900 border border-slate-200/90 shadow-lg shadow-slate-900/10 px-3 py-2 rounded-xl text-xs font-semibold transition active:scale-95"
+      class="cursor-pointer flex items-center gap-1.5 bg-white/95 hover:bg-white backdrop-blur-md text-navy-900 border border-slate-200/90 shadow-lg shadow-slate-900/10 px-3 py-2 rounded-xl text-xs font-semibold transition active:scale-95"
     >
       <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -120,35 +131,56 @@
     </button>
   </div>
 
-  <!-- Sol Üst Kompakt Yüzen Kontrol Paneli -->
-  <div style="z-index: 30;" class="fixed top-2.5 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-auto sm:w-[370px] flex flex-col gap-2 pointer-events-none">
-    <div id="mainControlCard" class="bg-white/95 backdrop-blur-md rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-200/80 p-3 sm:p-3.5 pointer-events-auto transition-all duration-200 max-h-[88vh] overflow-y-auto thin-scroll">
+  <!-- Sol Üst Yüzen Kontrol Paneli (Minimalist ve Sade - Mobil Uyumlu) -->
+  <div style="z-index: 30;" class="fixed top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-auto sm:w-[400px] z-30 flex flex-col gap-2 pointer-events-none">
+    <div id="mainControlCard" class="bg-white/95 backdrop-blur-md rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-200/80 p-3.5 sm:p-4 pointer-events-auto transition-all duration-200">
       
-      <!-- Üst Başlık Satırı -->
-      <div class="flex items-center justify-between gap-2 mb-2">
+      <!-- Başlık -->
+      <div class="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
         <div class="flex items-center gap-2 min-w-0">
-          <div class="w-10 h-7 sm:w-12 sm:h-8 rounded-lg bg-navy-900 flex items-center justify-center text-white shadow-sm px-1 shrink-0">
-            <svg class="w-8 h-5 sm:w-10 sm:h-6" viewBox="0 0 120 38" fill="none">
+          <div class="w-12 h-8 sm:w-16 sm:h-9 rounded-xl bg-navy-900 flex items-center justify-center text-white shadow-sm px-1.5 shrink-0">
+            <!-- Paylaşılan Referans Görsele Uygun Uzun 13.60 Dorseli Yüksek Tavanlı TIR Silüeti -->
+            <svg class="w-10 h-6 sm:w-14 sm:h-7" viewBox="0 0 120 38" fill="none">
+              <!-- Uzun Kapalı Dorse Kasası -->
               <rect x="2" y="4" width="82" height="20" rx="1.8" fill="#F8FAFC" />
+              <!-- Dorse Alt Şasi & Yan Koruma Barı -->
               <rect x="4" y="24.5" width="76" height="2.2" rx="0.8" fill="#94A3B8" />
+              <rect x="33" y="27.2" width="24" height="1.6" rx="0.6" fill="#CBD5E1" />
+              <!-- Dorse Destek Ayağı -->
               <rect x="59" y="24.5" width="2.2" height="7.5" fill="#94A3B8" />
+              <!-- Çekici Alt Şasi & Yakıt Tankı -->
               <path d="M76 25.5H114V29H76V25.5Z" fill="#CBD5E1" />
+              <!-- Yüksek Tavanlı Avrupa Çekici Kabini -->
               <path d="M87 5.5C87 4.4 87.9 3.5 89 3.5H103.5C105.2 3.5 106.7 4.5 107.4 6L113.5 16.5C114.2 17.7 114.6 19.1 114.6 20.5V26.5H87V5.5Z" fill="#E2E8F0" />
+              <!-- Çekici Yan Cam & Ön Cam -->
               <path d="M97 8.5H104.8L109.2 15.8H97V8.5Z" fill="#0A192F" />
-              <circle cx="13" cy="31" r="4.3" fill="#06101E" stroke="#E2E8F0" stroke-width="1.3" />
-              <circle cx="22.5" cy="31" r="4.3" fill="#06101E" stroke="#E2E8F0" stroke-width="1.3" />
-              <circle cx="32" cy="31" r="4.3" fill="#06101E" stroke="#E2E8F0" stroke-width="1.3" />
-              <circle cx="77" cy="31" r="4.5" fill="#06101E" stroke="#E2E8F0" stroke-width="1.4" />
-              <circle cx="106.5" cy="31" r="4.5" fill="#06101E" stroke="#E2E8F0" stroke-width="1.4" />
+              <!-- Çekici Ön Izgara & Far Detayı -->
+              <rect x="112" y="21" width="2.6" height="3.5" rx="0.6" fill="#38BDF8" />
+              <!-- 3 Dorse Dingili Tekerlekleri (Jantlı) -->
+              <g>
+                <circle cx="13" cy="31" r="4.3" fill="#06101E" stroke="#E2E8F0" stroke-width="1.3" />
+                <circle cx="13" cy="31" r="1.6" fill="#94A3B8" />
+                <circle cx="22.5" cy="31" r="4.3" fill="#06101E" stroke="#E2E8F0" stroke-width="1.3" />
+                <circle cx="22.5" cy="31" r="1.6" fill="#94A3B8" />
+                <circle cx="32" cy="31" r="4.3" fill="#06101E" stroke="#E2E8F0" stroke-width="1.3" />
+                <circle cx="32" cy="31" r="1.6" fill="#94A3B8" />
+              </g>
+              <!-- Çekici Arka ve Ön Tekerlekler (Jantlı) -->
+              <g>
+                <circle cx="77" cy="31" r="4.5" fill="#06101E" stroke="#E2E8F0" stroke-width="1.4" />
+                <circle cx="77" cy="31" r="1.7" fill="#94A3B8" />
+                <circle cx="106.5" cy="31" r="4.5" fill="#06101E" stroke="#E2E8F0" stroke-width="1.4" />
+                <circle cx="106.5" cy="31" r="1.7" fill="#94A3B8" />
+              </g>
             </svg>
           </div>
           <div class="min-w-0">
-            <h1 class="text-xs sm:text-[13px] font-bold text-navy-900 tracking-tight leading-tight truncate">Nakliye & Rota Hesaplama</h1>
-            <span class="text-[10px] font-medium text-slate-400 block truncate">27 Ton TIR • O-7 / 3. Köprü Uyumlu</span>
+            <h1 class="text-xs sm:text-sm font-bold text-navy-900 tracking-tight leading-tight truncate">Nakliye & Rota Hesaplama</h1>
+            <span class="text-[10px] font-medium text-slate-400 block truncate">27 Ton Standart TIR Navlun</span>
           </div>
         </div>
-        <div class="flex items-center gap-1 shrink-0">
-          <span id="pickModeBadge" onclick="togglePickMode()" title="Haritaya tıklayarak seçilecek noktayı değiştir" class="cursor-pointer text-[10px] font-semibold px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 transition hover:bg-emerald-100 whitespace-nowrap">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="pickModeBadge" onclick="togglePickMode()" title="Haritaya tıklayarak seçilecek noktayı değiştir" class="cursor-pointer text-[10px] sm:text-[11px] font-semibold px-2 sm:px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 transition hover:bg-emerald-100 whitespace-nowrap">
             Harita: Başlangıç
           </span>
           <button
@@ -156,7 +188,7 @@
             id="mobileCollapseBtn"
             onclick="toggleMobileCardCollapse()"
             title="Paneli Küçült / Genişlet"
-            class="sm:hidden p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition"
+            class="sm:hidden p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition"
           >
             <svg id="mobileCollapseIcon" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
@@ -165,177 +197,180 @@
         </div>
       </div>
 
-      <!-- Küçültülebilir Gövde -->
+      <!-- Küçültülebilir Gövde (Mobilde Haritayı Tam Görmek İçin Gizlenebilir) -->
       <div id="mobileCardBody">
-        <!-- Kompakt Güzergah Giriş Kutuları -->
-        <div class="relative flex items-center gap-1.5">
-          <div class="flex-1 flex flex-col gap-1.5">
-            <!-- Başlangıç Input -->
-            <div class="relative">
-              <span class="absolute left-2.5 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-emerald-600 ring-3 ring-emerald-50"></span>
-              <input
-                id="startInput"
-                type="text"
-                autocomplete="off"
-                placeholder="Başlangıç (Firma, ilçe veya il...)"
-                class="w-full pl-7 pr-12 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-navy-900 transition"
-              />
-              <button
-                type="button"
-                onclick="clearInput('start')"
-                title="Temizle"
-                class="absolute right-7 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
-              >
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-              </button>
-              <button
-                type="button"
-                onclick="activatePinPick('start')"
-                title="Haritadan Başlangıç Seç"
-                class="absolute right-1 top-1/2 -translate-y-1/2 text-emerald-700 hover:bg-emerald-100 p-1 rounded-lg transition"
-              >
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-              </button>
-              <div id="startSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-40 max-h-48 overflow-y-auto divide-y divide-slate-100"></div>
-            </div>
-
-            <!-- Bitiş Input -->
-            <div class="relative">
-              <span class="absolute left-2.5 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-navy-900 ring-3 ring-slate-100"></span>
-              <input
-                id="endInput"
-                type="text"
-                autocomplete="off"
-                placeholder="Varış (Firma, şube veya il...)"
-                class="w-full pl-7 pr-12 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-navy-900 transition"
-              />
-              <button
-                type="button"
-                onclick="clearInput('end')"
-                title="Temizle"
-                class="absolute right-7 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
-              >
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-              </button>
-              <button
-                type="button"
-                onclick="activatePinPick('end')"
-                title="Haritadan Varış Seç"
-                class="absolute right-1 top-1/2 -translate-y-1/2 text-navy-900 hover:bg-slate-200 p-1 rounded-lg transition"
-              >
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-              </button>
-              <div id="endSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-40 max-h-48 overflow-y-auto divide-y divide-slate-100"></div>
-            </div>
-          </div>
-
-          <!-- Yön Değiştir Butonu -->
-          <button
-            type="button"
-            onclick="swapLocations()"
-            title="Başlangıç ve Varışı Değiştir"
-            class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-navy-900 transition active:scale-95 shrink-0"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
-            </svg>
-          </button>
-        </div>
-
-        <!-- Kompakt Özet Satırı: Toplam Mesafe + Tahmini Fiyat -->
-        <div class="mt-2.5 bg-navy-900 text-white rounded-xl p-3 shadow-md flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 text-[10px] text-slate-300">
-              <span>Mesafe: <strong id="distanceDisplay" class="text-white">0</strong> km</span>
-              <span>•</span>
-              <span id="compactRouteTag" class="text-emerald-400 font-semibold truncate">Standart Rota</span>
-            </div>
-            <div class="flex items-baseline gap-1 mt-0.5">
-              <span id="priceDisplay" class="text-xl sm:text-2xl font-extrabold tracking-tight">0,00</span>
-              <span class="text-xs font-bold text-emerald-400">₺</span>
-              <span class="text-[10px] font-semibold text-slate-400">+ KDV</span>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-1.5 shrink-0">
+      <!-- Güzergah Giriş Kutuları -->
+      <div class="relative flex items-center gap-2">
+        <div class="flex-1 flex flex-col gap-2">
+          <!-- Başlangıç Input -->
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-emerald-600 ring-4 ring-emerald-50"></span>
+            <input
+              id="startInput"
+              type="text"
+              autocomplete="off"
+              placeholder="Başlangıç (Firma, ilçe veya il adı...)"
+              class="w-full pl-8 pr-14 py-2.5 text-xs sm:text-sm font-medium bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-navy-900 focus:ring-2 focus:ring-navy-900/10 transition"
+            />
             <button
               type="button"
-              onclick="openGoogleMapsRoute()"
-              title="Google Haritalar'da Aç"
-              class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition active:scale-95"
+              onclick="clearInput('start')"
+              title="Temizle"
+              class="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
             <button
               type="button"
-              onclick="copyQuoteSummary()"
-              class="px-2.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition active:scale-95 flex items-center gap-1"
+              onclick="activatePinPick('start')"
+              title="Haritadan Başlangıç Noktası Seç"
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 text-emerald-700 hover:bg-emerald-100 p-1.5 rounded-lg transition"
             >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-              </svg>
-              <span>Kopyala</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             </button>
+            <!-- Öneri Açılır Listesi -->
+            <div id="startSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-30 max-h-52 overflow-y-auto divide-y divide-slate-100"></div>
+          </div>
+
+          <!-- Bitiş Input -->
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-navy-900 ring-4 ring-slate-100"></span>
+            <input
+              id="endInput"
+              type="text"
+              autocomplete="off"
+              placeholder="Varış (Firma, şube, fabrika veya il...)"
+              class="w-full pl-8 pr-14 py-2.5 text-xs sm:text-sm font-medium bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-navy-900 focus:ring-2 focus:ring-navy-900/10 transition"
+            />
+            <button
+              type="button"
+              onclick="clearInput('end')"
+              title="Temizle"
+              class="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <button
+              type="button"
+              onclick="activatePinPick('end')"
+              title="Haritadan Varış Noktası Seç"
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 text-navy-900 hover:bg-slate-200 p-1.5 rounded-lg transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            </button>
+            <!-- Öneri Açılır Listesi -->
+            <div id="endSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-30 max-h-52 overflow-y-auto divide-y divide-slate-100"></div>
           </div>
         </div>
 
-        <!-- Açılır Detay & Alternatif Rotalar Çubuğu (Varsayılan Kapalı — Harita Görünür Kalır) -->
+        <!-- Yön Değiştir Butonu -->
         <button
           type="button"
-          onclick="toggleDetailsDrawer()"
-          class="mt-2 w-full px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 flex items-center justify-between text-[11px] font-semibold transition"
+          onclick="swapLocations()"
+          title="Başlangıç ve Varışı Değiştir"
+          class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-navy-900 transition active:scale-95"
         >
-          <span class="flex items-center gap-1.5">
-            <span>Maliyet & Rota Detayı</span>
-            <span id="drawerRouteBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white text-navy-900 border border-slate-200">1 rota</span>
-          </span>
-          <span class="flex items-center gap-1 text-slate-500">
-            <span id="drawerToggleLabel">Genişlet</span>
-            <svg id="drawerChevron" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+          </svg>
         </button>
+      </div>
 
-        <!-- Genişletilebilir Detay Çekmecesi -->
-        <div id="detailsDrawer" class="hidden mt-2 pt-2.5 border-t border-slate-200/80 flex flex-col gap-2.5">
-          <!-- Alternatif Rotalar Seçim Listesi -->
-          <div id="routeAlternativesWrap" class="hidden">
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Rota Alternatifleri</span>
-              <span id="routeCountBadge" class="text-[10px] font-semibold text-slate-500">2 alternatif</span>
+      <!-- Alternatif Rotalar Seçim Listesi (Birden fazla rota bulunduğunda görünür) -->
+      <div id="routeAlternativesWrap" class="hidden mt-3 pt-2.5 border-t border-slate-100">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold text-slate-500">Rota Seçenekleri</span>
+          <span id="routeCountBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">2 alternatif</span>
+        </div>
+        <div id="routeAlternativesList" class="flex flex-col gap-1.5 max-h-32 overflow-y-auto thin-scroll"></div>
+      </div>
+
+      <!-- Mesafe ve Tahmini Nakliye Fiyatı Özeti (Mazot fiyatı gizlendi) -->
+      <div class="mt-3.5 pt-3.5 border-t border-slate-100 flex flex-col gap-2.5">
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">Toplam Mesafe</span>
+          <div class="flex items-baseline gap-1">
+            <span id="distanceDisplay" class="text-lg font-extrabold text-navy-900">0</span>
+            <span class="text-xs font-semibold text-slate-500">km</span>
+          </div>
+        </div>
+
+        <!-- Tahmini Nakliye Fiyatı (Teklif Tutarı) -->
+        <div class="bg-navy-900 text-white rounded-xl p-3.5 shadow-md flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-medium text-slate-300 block">Tahmini Nakliye Fiyatı</span>
+              <div class="flex items-baseline gap-1 mt-0.5">
+                <span id="priceDisplay" class="text-2xl font-extrabold tracking-tight">0,00</span>
+                <span class="text-sm font-bold text-emerald-400">₺</span>
+                <span class="text-[10px] font-semibold text-slate-400 ml-0.5">+ KDV</span>
+              </div>
             </div>
-            <div id="routeAlternativesList" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto thin-scroll"></div>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                onclick="openGoogleMapsRoute()"
+                title="Google Haritalar'da Aç"
+                class="p-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition active:scale-95"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onclick="copyQuoteSummary()"
+                class="px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition active:scale-95 flex items-center gap-1.5"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                <span>Kopyala</span>
+              </button>
+            </div>
           </div>
 
- <!-- Maliyet Kırılımı (Rotalardan Ayrışan Koyu Lacivert Kontrast Kart) -->
-          <div class="bg-navy-900 text-white border border-slate-700/80 rounded-xl p-3 shadow-inner flex flex-col gap-1.5 text-[11px]">
-            <div class="flex items-center justify-between text-slate-300">
-              <span>Yol & Yakıt Navlun Bedeli</span>
-              <span id="baseFreightDisplay" class="font-bold text-white">0,00 ₺ + KDV</span>
+          <!-- TIR Ton Başı Birim Fiyatı (Toplam / 27 Ton) -->
+          <div class="pt-2 border-t border-white/15 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <svg class="w-11 h-4 text-emerald-400 shrink-0" viewBox="0 0 120 38" fill="none">
+                <rect x="2" y="4" width="82" height="20" rx="1.8" fill="currentColor" />
+                <rect x="4" y="24.5" width="76" height="2.2" rx="0.8" fill="currentColor" fill-opacity="0.7" />
+                <rect x="59" y="24.5" width="2.2" height="7.5" fill="currentColor" fill-opacity="0.7" />
+                <path d="M76 25.5H114V29H76V25.5Z" fill="currentColor" fill-opacity="0.8" />
+                <path d="M87 5.5C87 4.4 87.9 3.5 89 3.5H103.5C105.2 3.5 106.7 4.5 107.4 6L113.5 16.5C114.2 17.7 114.6 19.1 114.6 20.5V26.5H87V5.5Z" fill="currentColor" />
+                <path d="M97 8.5H104.8L109.2 15.8H97V8.5Z" fill="#0A192F" />
+                <circle cx="13" cy="31" r="4.3" fill="#0A192F" stroke="currentColor" stroke-width="1.5" />
+                <circle cx="22.5" cy="31" r="4.3" fill="#0A192F" stroke="currentColor" stroke-width="1.5" />
+                <circle cx="32" cy="31" r="4.3" fill="#0A192F" stroke="currentColor" stroke-width="1.5" />
+                <circle cx="77" cy="31" r="4.5" fill="#0A192F" stroke="currentColor" stroke-width="1.6" />
+                <circle cx="106.5" cy="31" r="4.5" fill="#0A192F" stroke="currentColor" stroke-width="1.6" />
+              </svg>
+              <span class="text-[11px] font-medium text-slate-300">TIR (27 Ton) Birim Fiyatı</span>
             </div>
-            <div class="flex items-center justify-between text-amber-300">
-              <div class="min-w-0 pr-2">
-                <span class="block font-semibold">Otoyol & Köprü Geçiş (4. Sınıf TIR)</span>
-                <span id="tollDetailLabel" class="text-[10px] text-slate-400 block truncate">Ücretli geçiş tespit edilmedi</span>
-              </div>
-              <span id="tollCostDisplay" class="font-bold shrink-0">+ 0,00 ₺ + KDV</span>
+            <div class="flex items-baseline gap-1">
+              <span id="tonPriceDisplay" class="text-sm font-extrabold text-emerald-400">0,00</span>
+              <span class="text-[11px] font-bold text-slate-200">TL/TON + KDV</span>
             </div>
-            <div class="pt-1.5 border-t border-white/15 flex items-center justify-between">
-              <span class="font-semibold text-slate-200">TIR (27 Ton) Birim Fiyatı</span>
-              <span class="font-extrabold text-emerald-400"><span id="tonPriceDisplay">0,00</span> TL/TON + KDV</span>
-            </div>
-            <div class="pt-1.5 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-400">
-              <span class="flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                <span>Güncel Pompa & KGM 4. Sınıf Bazlı</span>
-              </span>
-              <span id="liveFuelDateText" class="font-medium text-slate-300"></span>
-            </div>
-          </div>  <!-- Yönetici Şifre Giriş Penceresi -->
-  <div id="adminLoginModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          </div>
+
+          <!-- Güncel Pompa Bazlı Durum Göstergesi -->
+          <div class="pt-1.5 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-400">
+            <span class="flex items-center gap-1.5">
+              <span id="liveFuelDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="liveFuelBadgeText">Güncel Pompa Fiyatı Bazlı</span>
+            </span>
+            <span id="liveFuelDateText" class="font-medium text-slate-300"></span>
+          </div>
+        </div>
+      </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Yönetici Şifre Giriş Penceresi -->
+  <div id="adminLoginModal" style="z-index: 10000;" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-xs rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
       <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -366,9 +401,10 @@
     </div>
   </div>
 
-  <!-- Yönetici Ayar Paneli -->
-  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+  <!-- Yönetici Ayar Paneli (Dinamik Barem Ekleme, Mazot Fiyatı, Yakıt %, Google Maps API & Şifre) -->
+  <div id="adminModal" style="z-index: 10000;" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+      <!-- Modal Üst Bar -->
       <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2">
           <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -386,6 +422,7 @@
         </div>
       </div>
 
+      <!-- Modal İçerik -->
       <div class="p-5 flex flex-col gap-4 overflow-y-auto thin-scroll">
         <!-- 1. Dinamik Barem Katsayıları ve Yakıt Oranı -->
         <div>
@@ -401,6 +438,7 @@
             </button>
           </div>
 
+          <!-- Barem Satırları Tablosu -->
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-2">
             <div class="grid grid-cols-12 gap-2 px-1 text-[10px] font-bold text-slate-400 uppercase">
               <span class="col-span-4">Alt Sınır (KM)</span>
@@ -411,6 +449,7 @@
             <div id="adminBaremList" class="flex flex-col gap-2"></div>
           </div>
 
+          <!-- Mazot Birim Fiyatı & Yakıt Çarpanı -->
           <div class="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
               <div class="flex items-center justify-between gap-1">
@@ -444,34 +483,6 @@
                 min="0"
                 class="w-full px-3 py-1.5 text-sm font-bold text-navy-900 border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-navy-900 text-right"
               />
-            </div>
-          </div>
-        </div>
-
-        <!-- 1.B. KGM Otoyol & Köprü Geçiş Tarifeleri -->
-        <div class="pt-3 border-t border-slate-100">
-          <div class="flex items-center justify-between mb-2">
-            <div>
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">1.B. Otoyol & Köprü Tarifeleri (4. Sınıf TIR)</h3>
-              <span class="text-[10px] text-slate-400">KGM KDV dahil tarife girin; teklife otomatik KDV hariç eklenir.</span>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">
-            <div>
-              <label for="tollYss" class="block text-[11px] font-bold text-slate-700 mb-1">3. Köprü (Y. Sultan Selim ₺)</label>
-              <input id="tollYss" type="number" step="1" min="0" class="w-full px-2.5 py-1.5 text-xs font-bold text-navy-900 border border-slate-300 rounded-lg bg-white text-right" />
-            </div>
-            <div>
-              <label for="tollOsmangazi" class="block text-[11px] font-bold text-slate-700 mb-1">Osmangazi Köprüsü (₺)</label>
-              <input id="tollOsmangazi" type="number" step="1" min="0" class="w-full px-2.5 py-1.5 text-xs font-bold text-navy-900 border border-slate-300 rounded-lg bg-white text-right" />
-            </div>
-            <div>
-              <label for="tollCanakkale" class="block text-[11px] font-bold text-slate-700 mb-1">1915 Çanakkale Köp. (₺)</label>
-              <input id="tollCanakkale" type="number" step="1" min="0" class="w-full px-2.5 py-1.5 text-xs font-bold text-navy-900 border border-slate-300 rounded-lg bg-white text-right" />
-            </div>
-            <div>
-              <label for="tollPerKmOtoyol" class="block text-[11px] font-bold text-slate-700 mb-1">Otoyol KM Birimi (₺/km)</label>
-              <input id="tollPerKmOtoyol" type="number" step="0.1" min="0" class="w-full px-2.5 py-1.5 text-xs font-bold text-navy-900 border border-slate-300 rounded-lg bg-white text-right" />
             </div>
           </div>
         </div>
@@ -517,6 +528,7 @@
         </div>
       </div>
 
+      <!-- Modal Alt Butonlar -->
       <div class="bg-slate-50 px-5 py-3.5 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
         <button
           type="button"
@@ -553,13 +565,10 @@
 
   <script>
     // =========================================================================
-    // 1. VARSAYILAN AYARLAR VE KGM 4. SINIF TIR TARİFELERİ
+    // 1. VARSAYILAN AYARLAR VE GLOBAL DEĞİŞKENLER
     // =========================================================================
-    const STORAGE_KEY = 'emakyapi_nakliye_settings_v4';
+    const STORAGE_KEY = 'emakyapi_nakliye_settings_v2';
     const AUTH_SESSION_KEY = 'emakyapi_nakliye_admin_auth';
-
-// Yavuz Sultan Selim Köprüsü (O-7) Transit Geçiş Noktası ve Sürüş Yönü Açısı (U Dönüşünü Önler)
-    const YSS_BRIDGE_CENTER = { lat: 41.2036, lng: 29.1105 };
 
     const DEFAULT_SETTINGS = {
       dieselPrice: 89.38,
@@ -571,12 +580,6 @@
         { maxKm: 2000, multiplier: 1.60 },
         { maxKm: null, multiplier: 1.50 }
       ],
-      tolls: {
-        yssBridgeGross: 690,
-        osmangaziBridgeGross: 2950,
-        canakkaleBridgeGross: 2925,
-        otoyolPerKmGross: 4.80
-      },
       sheetApiUrl: '',
       googleApiKey: 'AIzaSyCAM5L2MMbMT0Qn4bCvo-5Q_3BdS0KgSQA',
       adminPassword: '1234',
@@ -584,7 +587,7 @@
     };
 
     let appSettings = loadSettings();
-    let mapEngine = 'leaflet';
+    let mapEngine = 'leaflet'; // 'google' veya 'leaflet'
     let gMap = null;
     let gStartMarker = null;
     let gEndMarker = null;
@@ -597,16 +600,16 @@
 
     let startPoint = { name: 'Ankara', lat: 39.9208, lng: 32.8541 };
     let endPoint = { name: 'Samsun', lat: 41.2867, lng: 36.3300 };
-    let pickMode = 'start';
+    let pickMode = 'start'; // 'start' | 'end'
     let currentDistanceKm = 0;
     let availableRoutes = [];
     let selectedRouteIndex = 0;
     let tempBarems = [];
 
+    // Türkiye Başlıca İl ve Lojistik Merkezleri (Hızlı Yerel Arama & Yedek)
     const TR_CITIES = [
       { name: 'Ankara', lat: 39.9208, lng: 32.8541 },
-      { name: 'İstanbul (Avrupa / Hadımköy)', lat: 41.1585, lng: 28.6256 },
-      { name: 'İstanbul (Avrupa / İkitelli)', lat: 41.0695, lng: 28.8035 },
+      { name: 'İstanbul (Avrupa)', lat: 41.0082, lng: 28.9784 },
       { name: 'İstanbul (Anadolu / Tuzla)', lat: 40.8438, lng: 29.3022 },
       { name: 'İzmir', lat: 38.4237, lng: 27.1428 },
       { name: 'Bursa', lat: 40.1885, lng: 29.0610 },
@@ -674,7 +677,6 @@
           return {
             ...DEFAULT_SETTINGS,
             ...parsed,
-            tolls: { ...DEFAULT_SETTINGS.tolls, ...(parsed.tolls || {}) },
             barems: normalizeBarems(parsed.barems)
           };
         }
@@ -689,7 +691,7 @@
     }
 
     // =========================================================================
-    // 2. UYGULAMA BAŞLATMA VE KOMPAKT ÇEKMECE KONTROLÜ
+    // 2. UYGULAMA BAŞLATMA (initApp)
     // =========================================================================
     async function initApp() {
       checkAdminUrlVisibility();
@@ -705,7 +707,10 @@
         loadGoogleMapsScript(appSettings.googleApiKey.trim());
       }
 
+      // İlk rotayı hesapla
       await calculateRoute();
+
+      // Merkezi E-Tablo varsa çek, ardından canlı motorin pompa fiyatını güncelle
       await syncFromCentralSheet();
       fetchLiveFuelPrice(false);
     }
@@ -730,23 +735,6 @@
       } else {
         body.classList.add('hidden');
         icon.style.transform = 'rotate(180deg)';
-      }
-      setTimeout(() => drawAllRoutesOnMap(), 120);
-    }
-
-    function toggleDetailsDrawer() {
-      const drawer = document.getElementById('detailsDrawer');
-      const label = document.getElementById('drawerToggleLabel');
-      const chevron = document.getElementById('drawerChevron');
-      const isHidden = drawer.classList.contains('hidden');
-      if (isHidden) {
-        drawer.classList.remove('hidden');
-        label.textContent = 'Daralt';
-        chevron.style.transform = 'rotate(180deg)';
-      } else {
-        drawer.classList.add('hidden');
-        label.textContent = 'Genişlet';
-        chevron.style.transform = 'rotate(0deg)';
       }
       setTimeout(() => drawAllRoutesOnMap(), 120);
     }
@@ -915,7 +903,7 @@
     };
 
     // =========================================================================
-    // 4. KONUM ARAMA (MODERN PLACES API NEW + YEREL & OSM YEDEK)
+    // 4. KONUM ARAMA (PLACES API NEW + NOMINATIM), SEÇİM VE TERS GEOCODING
     // =========================================================================
     function setupSearchInputs() {
       let debounceTimer = null;
@@ -931,7 +919,7 @@
             box.classList.add('hidden');
             return;
           }
-          debounceTimer = setTimeout(() => searchLocations(type, q), 260);
+          debounceTimer = setTimeout(() => searchLocations(type, q), 280);
         });
 
         input.addEventListener('focus', () => {
@@ -951,6 +939,68 @@
       });
     }
 
+    async function searchGooglePlacesNew(query) {
+      const apiKey = (appSettings.googleApiKey || '').trim();
+      if (!apiKey || apiKey.length < 10) return [];
+      try {
+        const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': apiKey
+          },
+          body: JSON.stringify({
+            input: query,
+            languageCode: 'tr',
+            includedRegionCodes: ['tr']
+          })
+        });
+        if (!res.ok) return [];
+        const data = await res.json();
+        if (!data || !Array.isArray(data.suggestions)) return [];
+
+        return data.suggestions
+          .filter(s => s.placePrediction && s.placePrediction.placeId)
+          .slice(0, 5)
+          .map(s => {
+            const p = s.placePrediction;
+            const mainText = p.structuredFormat?.mainText?.text || p.text?.text || query;
+            const subText = p.structuredFormat?.secondaryText?.text || 'Türkiye';
+            return {
+              name: mainText,
+              sub: subText,
+              placeId: p.placeId,
+              isGooglePlace: true
+            };
+          });
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function resolveGooglePlaceCoords(placeId) {
+      const apiKey = (appSettings.googleApiKey || '').trim();
+      if (!apiKey || !placeId) return null;
+      try {
+        const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
+          headers: {
+            'X-Goog-Api-Key': apiKey,
+            'X-Goog-FieldMask': 'displayName,formattedAddress,location'
+          }
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data && data.location) {
+          return {
+            name: data.displayName?.text || data.formattedAddress || '',
+            lat: data.location.latitude,
+            lng: data.location.longitude
+          };
+        }
+      } catch (e) {}
+      return null;
+    }
+
     async function searchLocations(type, query) {
       const box = document.getElementById(`${type}Suggestions`);
       const norm = query.toLocaleLowerCase('tr-TR');
@@ -960,38 +1010,7 @@
         .slice(0, 3)
         .map(c => ({ name: c.name, sub: 'Türkiye', lat: c.lat, lng: c.lng }));
 
-      let googleMatches = [];
-      if (appSettings.googleApiKey && appSettings.googleApiKey.length > 10) {
-        try {
-          const res = await fetch('https://places.googleapis.com/v1/places:searchText', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Goog-Api-Key': appSettings.googleApiKey,
-              'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.location'
-            },
-            body: JSON.stringify({
-              textQuery: query,
-              languageCode: 'tr',
-              regionCode: 'TR',
-              maxResultCount: 5
-            })
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (Array.isArray(data.places)) {
-              googleMatches = data.places
-                .filter(p => p.location)
-                .map(p => ({
-                  name: p.displayName ? p.displayName.text : p.formattedAddress,
-                  sub: p.formattedAddress || 'Türkiye',
-                  lat: p.location.latitude,
-                  lng: p.location.longitude
-                }));
-            }
-          }
-        } catch (e) {}
-      }
+      let googleMatches = await searchGooglePlacesNew(query);
 
       let remoteMatches = [];
       if (googleMatches.length === 0) {
@@ -1013,7 +1032,7 @@
         } catch (e) {}
       }
 
-      const merged = [...localMatches, ...googleMatches, ...remoteMatches].slice(0, 6);
+      const merged = [...googleMatches, ...localMatches, ...remoteMatches].slice(0, 6);
       if (merged.length === 0) {
         box.classList.add('hidden');
         return;
@@ -1028,8 +1047,19 @@
           <span class="text-xs font-bold text-navy-900 truncate">${item.name}</span>
           <span class="text-[10px] text-slate-400 truncate">${item.sub}</span>
         `;
-        btn.onclick = () => {
+        btn.onclick = async () => {
           box.classList.add('hidden');
+          if (item.isGooglePlace && item.placeId) {
+            const details = await resolveGooglePlaceCoords(item.placeId);
+            if (details) {
+              setLocation(type, {
+                name: details.name || item.name,
+                lat: details.lat,
+                lng: details.lng
+              });
+              return;
+            }
+          }
           setLocation(type, item);
         };
         box.appendChild(btn);
@@ -1094,10 +1124,10 @@
       const badge = document.getElementById('pickModeBadge');
       if (mode === 'start') {
         badge.textContent = 'Harita: Başlangıç';
-        badge.className = 'cursor-pointer text-[10px] font-semibold px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 transition hover:bg-emerald-100 whitespace-nowrap';
+        badge.className = 'cursor-pointer text-[10px] sm:text-[11px] font-semibold px-2 sm:px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 transition hover:bg-emerald-100 whitespace-nowrap';
       } else {
         badge.textContent = 'Harita: Varış';
-        badge.className = 'cursor-pointer text-[10px] font-semibold px-2 py-1 rounded-full bg-slate-100 text-navy-900 border border-slate-300 transition hover:bg-slate-200 whitespace-nowrap';
+        badge.className = 'cursor-pointer text-[10px] sm:text-[11px] font-semibold px-2 sm:px-2.5 py-1 rounded-full bg-slate-100 text-navy-900 border border-slate-300 transition hover:bg-slate-200 whitespace-nowrap';
       }
     }
 
@@ -1119,17 +1149,19 @@
 
       let detectedPrice = null;
 
+      // 1. Jina AI Reader üzerinden guncelakaryakitfiyatlari.com/ankara-akaryakit-fiyatlari/ (CORS dostu)
       try {
         const res = await fetch('https://r.jina.ai/http://guncelakaryakitfiyatlari.com/ankara-akaryakit-fiyatlari/');
         if (res.ok) {
           const text = await res.text();
+          // Motorin / Mazot fiyat aralığı (35 TL - 150 TL arası gerçekçi pompa değeri)
           const matches = text.match(/(\d{2}[.,]\d{2})/g);
           if (matches && matches.length > 0) {
             const nums = matches
               .map(m => parseFloat(m.replace(',', '.')))
               .filter(n => n >= 35 && n <= 150);
             if (nums.length >= 2) {
-              detectedPrice = nums[1];
+              detectedPrice = nums[1]; // Genellikle 1. Benzin, 2. Motorin sütunu
             } else if (nums.length === 1) {
               detectedPrice = nums[0];
             }
@@ -1137,6 +1169,7 @@
         }
       } catch (e) {}
 
+      // 2. Yedek: AllOrigins üzerinden HTML parse
       if (!detectedPrice) {
         try {
           const target = encodeURIComponent('https://guncelakaryakitfiyatlari.com/ankara-akaryakit-fiyatlari/');
@@ -1199,9 +1232,6 @@
           if (Array.isArray(data.barems) && data.barems.length > 0) {
             appSettings.barems = normalizeBarems(data.barems);
           }
-          if (data.tolls && typeof data.tolls === 'object') {
-            appSettings.tolls = { ...appSettings.tolls, ...data.tolls };
-          }
           persistSettings();
           calculatePrice();
           renderRouteAlternatives();
@@ -1227,10 +1257,6 @@
 
       document.getElementById('adminDieselPrice').value = appSettings.dieselPrice;
       document.getElementById('adminFuelRatio').value = appSettings.fuelRatio;
-      document.getElementById('tollYss').value = appSettings.tolls.yssBridgeGross;
-      document.getElementById('tollOsmangazi').value = appSettings.tolls.osmangaziBridgeGross;
-      document.getElementById('tollCanakkale').value = appSettings.tolls.canakkaleBridgeGross;
-      document.getElementById('tollPerKmOtoyol').value = appSettings.tolls.otoyolPerKmGross;
       document.getElementById('adminSheetUrl').value = appSettings.sheetApiUrl || '';
       document.getElementById('adminGoogleApiKey').value = appSettings.googleApiKey || '';
       document.getElementById('adminNewPassword').value = '';
@@ -1339,21 +1365,12 @@
     function saveAdminSettings() {
       const newDiesel = parseFloat(document.getElementById('adminDieselPrice').value);
       const newRatio = parseFloat(document.getElementById('adminFuelRatio').value);
-      const newYss = parseFloat(document.getElementById('tollYss').value);
-      const newOsmangazi = parseFloat(document.getElementById('tollOsmangazi').value);
-      const newCanakkale = parseFloat(document.getElementById('tollCanakkale').value);
-      const newOtoyolKm = parseFloat(document.getElementById('tollPerKmOtoyol').value);
       const newSheetUrl = document.getElementById('adminSheetUrl').value.trim();
       const newApiKey = document.getElementById('adminGoogleApiKey').value.trim();
       const newPass = document.getElementById('adminNewPassword').value.trim();
 
       if (!isNaN(newDiesel) && newDiesel > 0) appSettings.dieselPrice = newDiesel;
       if (!isNaN(newRatio) && newRatio > 0) appSettings.fuelRatio = newRatio;
-      if (!isNaN(newYss) && newYss >= 0) appSettings.tolls.yssBridgeGross = newYss;
-      if (!isNaN(newOsmangazi) && newOsmangazi >= 0) appSettings.tolls.osmangaziBridgeGross = newOsmangazi;
-      if (!isNaN(newCanakkale) && newCanakkale >= 0) appSettings.tolls.canakkaleBridgeGross = newCanakkale;
-      if (!isNaN(newOtoyolKm) && newOtoyolKm >= 0) appSettings.tolls.otoyolPerKmGross = newOtoyolKm;
-
       appSettings.barems = normalizeBarems(tempBarems);
       appSettings.sheetApiUrl = newSheetUrl;
 
@@ -1373,7 +1390,7 @@
 
       calculatePrice();
       renderRouteAlternatives();
-      showToast('Yönetici ayarları ve KGM geçiş tarifeleri kaydedildi.');
+      showToast('Yönetici ayarları kaydedildi ve uygulandı.');
     }
 
     function resetAdminDefaults() {
@@ -1383,10 +1400,6 @@
       renderAdminBarems();
       document.getElementById('adminDieselPrice').value = appSettings.dieselPrice;
       document.getElementById('adminFuelRatio').value = appSettings.fuelRatio;
-      document.getElementById('tollYss').value = appSettings.tolls.yssBridgeGross;
-      document.getElementById('tollOsmangazi').value = appSettings.tolls.osmangaziBridgeGross;
-      document.getElementById('tollCanakkale').value = appSettings.tolls.canakkaleBridgeGross;
-      document.getElementById('tollPerKmOtoyol').value = appSettings.tolls.otoyolPerKmGross;
       document.getElementById('adminSheetUrl').value = '';
       document.getElementById('adminGoogleApiKey').value = '';
       calculatePrice();
@@ -1406,75 +1419,36 @@
     }
 
     // =========================================================================
-    // 7. ROTA, ALTERNATİF OTOYOLLAR VE ÇİFT NOKTALI KESİN 3. KÖPRÜ (O-7) MOTORU
+    // 7. ROTA VE ALTERNATİF GÜZERGAH HESAPLAMA (GOOGLE ROUTES API v2 + DIRECTIONS + TIR 3. KÖPRÜ)
     // =========================================================================
-    function isEuropeanSideOrThrace(pt) {
-      const nameNorm = (pt.name || '').toLocaleLowerCase('tr-TR');
-      const anatolianKeywords = [
-        'anadolu', 'tuzla', 'pendik', 'kartal', 'maltepe', 'kadıköy', 'ümraniye',
-        'üsküdar', 'ataşehir', 'beykoz', 'çekmeköy', 'sancaktepe', 'sultanbeyli',
-        'şile', 'gebze', 'darıca', 'çayırova'
-      ];
-      if (anatolianKeywords.some(k => nameNorm.includes(k))) return false;
-
-      const europeanKeywords = [
-        'avrupa', 'hadımköy', 'ikitelli', 'arnavutköy', 'başakşehir', 'esenyurt',
-        'beylikdüzü', 'avcılar', 'küçükçekmece', 'büyükçekmece', 'silivri',
-        'çatalca', 'bakırköy', 'zeytinburnu', 'bağcılar', 'esenler', 'bayrampaşa',
-        'gaziosmanpaşa', 'sultangazi', 'eyüpsultan', 'kağıthane', 'şişli',
-        'beşiktaş', 'sarıyer', 'fatih', 'tekirdağ', 'çerkezköy', 'çorlu',
-        'edirne', 'kırklareli', 'lüleburgaz'
-      ];
-      if (europeanKeywords.some(k => nameNorm.includes(k))) return true;
-
-      return pt.lat >= 40.96 && pt.lng <= 29.045;
-    }
-
-    function isAnatolianSideOrMainland(pt) {
-      return !isEuropeanSideOrThrace(pt) && (pt.lng >= 29.06 || pt.lat < 40.90);
-    }
-
-function getMandatoryThirdBridgeWaypoints(origin, destination) {
-      const originIsEurope = isEuropeanSideOrThrace(origin);
-      const destIsEurope = isEuropeanSideOrThrace(destination);
-      const originIsAnatolia = isAnatolianSideOrMainland(origin);
-      const destIsAnatolia = isAnatolianSideOrMainland(destination);
-
-      if ((originIsAnatolia && destIsEurope) || (originIsEurope && destIsAnatolia)) {
-        return [YSS_BRIDGE_CENTER];
-      }
-      return null;
-    }
-
-    function analyzeRouteRoadDetails(summaryText, stepTexts, coords, km = 0, forceThirdBridge = false) {
+    function analyzeRouteRoadDetails(summaryText, stepTexts, coords) {
       const fullText = `${summaryText || ''} ${(stepTexts || []).join(' ')}`.toUpperCase();
+      // Baş harfi O olan otoyol kodlarını yakala (O-7, O-4, O-5, O-3, O-21, O-33 vb.)
       const highwayMatches = fullText.match(/\bO[-\s]?\d+\b/g) || [];
       const uniqueHighways = [...new Set(highwayMatches.map(h => h.replace(/\s+/g, '-')))];
 
-      let usesThirdBridge =
-        forceThirdBridge ||
+      const usesThirdBridge =
+        uniqueHighways.includes('O-7') ||
         fullText.includes('YAVUZ SULTAN SELİM') ||
-        fullText.includes('3. KÖPRÜ');
+        fullText.includes('KUZEY MARMARA');
 
-      let usesOsmangazi =
+      const usesForbiddenTirBridge =
+        fullText.includes('15 TEMMUZ') ||
+        fullText.includes('BOĞAZİÇİ KÖPRÜSÜ') ||
+        fullText.includes('FATİH SULTAN MEHMET') ||
+        fullText.includes('AVRASYA TÜNELİ') ||
+        uniqueHighways.includes('O-1') ||
+        uniqueHighways.includes('O-2');
+
+      const hasToll =
+        uniqueHighways.length > 0 ||
+        fullText.includes('ÜCRETLİ') ||
+        fullText.includes('OTOYOL') ||
+        fullText.includes('KÖPRÜSÜ') ||
         fullText.includes('OSMANGAZİ') ||
-        uniqueHighways.includes('O-5');
+        fullText.includes('1915 ÇANAKKALE');
 
-      let usesCanakkale =
-        fullText.includes('1915 ÇANAKKALE') ||
-        fullText.includes('ÇANAKKALE KÖPRÜSÜ') ||
-        uniqueHighways.includes('O-6');
-
-      let usesForbiddenTirBridge =
-        !usesThirdBridge && (
-          fullText.includes('15 TEMMUZ') ||
-          fullText.includes('BOĞAZİÇİ KÖPRÜSÜ') ||
-          fullText.includes('FATİH SULTAN MEHMET') ||
-          fullText.includes('AVRASYA TÜNELİ') ||
-          uniqueHighways.includes('O-1') ||
-          uniqueHighways.includes('O-2')
-        );
-
+      // Koordinatlardan İstanbul Boğazı geçişi olup olmadığını kontrol et
       let crossesBosphorus = false;
       if (Array.isArray(coords) && coords.length > 1) {
         let hasWest = false;
@@ -1484,103 +1458,40 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
             if (c.lng < 29.02) hasWest = true;
             if (c.lng > 29.09) hasEast = true;
           }
-          // 3. Köprü (Yavuz Sultan Selim) gerçek köprü tabliyesi koordinatından geçiş (41.2028, 29.1117)
-          if (Math.abs(c.lat - 41.2028) < 0.018 && Math.abs(c.lng - 29.1117) < 0.025) {
-            usesThirdBridge = true;
-            usesForbiddenTirBridge = false;
-          }
-          // FSM (41.091, 29.061) veya 15 Temmuz (41.045, 29.034) köprüsü yakınından geçiş
-          if (!usesThirdBridge && ((Math.abs(c.lat - 41.091) < 0.015 && Math.abs(c.lng - 29.061) < 0.02) ||
-                                   (Math.abs(c.lat - 41.045) < 0.015 && Math.abs(c.lng - 29.034) < 0.02))) {
-            usesForbiddenTirBridge = true;
-          }
-          if (c.lat > 40.72 && c.lat < 40.78 && c.lng > 29.49 && c.lng < 29.54) {
-            usesOsmangazi = true;
-          }
-          if (c.lat > 40.31 && c.lat < 40.37 && c.lng > 26.61 && c.lng < 26.68) {
-            usesCanakkale = true;
-          }
         }
         crossesBosphorus = hasWest && hasEast;
       }
 
-      if (usesThirdBridge && !uniqueHighways.includes('O-7')) {
-        uniqueHighways.unshift('O-7');
-      }
-
-      const tollHighwayCodes = uniqueHighways.filter(h => !['O-1', 'O-2'].includes(h));
-      const hasToll =
-        usesThirdBridge ||
-        usesOsmangazi ||
-        usesCanakkale ||
-        tollHighwayCodes.length > 0 ||
-        fullText.includes('ÜCRETLİ') ||
-        fullText.includes('OTOYOL');
-
-      const tollsCfg = appSettings.tolls || DEFAULT_SETTINGS.tolls;
-      let grossToll = 0;
-      const tollItems = [];
-
-      if (usesThirdBridge) {
-        grossToll += Number(tollsCfg.yssBridgeGross || 690);
-        tollItems.push('Y. Sultan Selim (3. Köprü)');
-      }
-      if (usesOsmangazi) {
-        grossToll += Number(tollsCfg.osmangaziBridgeGross || 2950);
-        tollItems.push('Osmangazi Köprüsü');
-      }
-      if (usesCanakkale) {
-        grossToll += Number(tollsCfg.canakkaleBridgeGross || 2925);
-        tollItems.push('1915 Çanakkale Köprüsü');
-      }
-      if (tollHighwayCodes.length > 0 && km > 0) {
-        const estimatedTollKm = Math.min(km, Math.round(km * 0.65));
-        const highwayFee = estimatedTollKm * Number(tollsCfg.otoyolPerKmGross || 4.80);
-        grossToll += highwayFee;
-        tollItems.push(`${tollHighwayCodes.join(', ')} Otoyolu (~${estimatedTollKm} km)`);
-      }
-
-      const netTollCost = grossToll / 1.20;
-
       return {
         highways: uniqueHighways,
         usesThirdBridge,
-        usesOsmangazi,
-        usesCanakkale,
         usesForbiddenTirBridge,
         hasToll,
-        crossesBosphorus,
-        netTollCost,
-        tollSummaryText: tollItems.length > 0 ? tollItems.join(' + ') : 'Ücretli geçiş tespit edilmedi'
+        crossesBosphorus
       };
     }
 
-    async function fetchGoogleRoutesV2(apiKey, origin, destination, viaWaypoints = null) {
+    // Yeni Google Routes API v2 (computeRoutes) ile alternatif rotaları ve otoyol etiketlerini çek
+    async function fetchGoogleRoutesV2(apiKey, origin, destination, viaWaypoint = null) {
       if (!apiKey) return [];
       try {
-        const hasWaypoints = Array.isArray(viaWaypoints) && viaWaypoints.length > 0;
         const body = {
           origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
           destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lng } } },
           travelMode: 'DRIVE',
           routingPreference: 'TRAFFIC_AWARE',
-          computeAlternativeRoutes: !hasWaypoints,
+          computeAlternativeRoutes: !viaWaypoint,
           languageCode: 'tr',
           regionCode: 'TR',
           units: 'METRIC'
         };
-        if (hasWaypoints) {
-          // Anadolu -> Avrupa ise 285° (Batı), Avrupa -> Anadolu ise 105° (Doğu) yön açısı vererek U dönüşünü engelle
-          const headingAngle = origin.lng > destination.lng ? 285 : 105;
-          body.intermediates = viaWaypoints.map(wp => ({
+
+        if (viaWaypoint) {
+          body.intermediates = [{
             via: true,
-            location: {
-              heading: headingAngle,
-              latLng: { latitude: wp.lat, longitude: wp.lng }
-            }
-          }));
+            location: { latLng: { latitude: viaWaypoint.lat, longitude: viaWaypoint.lng } }
+          }];
         }
-        
 
         const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
           method: 'POST',
@@ -1619,9 +1530,9 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
             });
           }
 
-          const meta = analyzeRouteRoadDetails(r.description || '', stepTexts, coords, km, hasWaypoints);
+          const meta = analyzeRouteRoadDetails(r.description || '', stepTexts, coords);
           return {
-            summary: hasWaypoints ? 'O-7 (3. Köprü / Yavuz Sultan Selim)' : (r.description || ''),
+            summary: r.description || '',
             km,
             durationText,
             coords,
@@ -1645,86 +1556,71 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
       });
     }
 
-    function formatParsedRoutesToAvailable(parsedRoutes) {
-      const unique = [];
-      for (const r of parsedRoutes) {
-        const isDuplicate = unique.some(u =>
-          Math.abs(u.km - r.km) <= 2 &&
-          u.meta.usesThirdBridge === r.meta.usesThirdBridge &&
-          u.meta.usesForbiddenTirBridge === r.meta.usesForbiddenTirBridge
-        );
-        if (!isDuplicate) unique.push(r);
-      }
-
-      unique.sort((a, b) => {
-        if (a.meta.usesThirdBridge && !b.meta.usesThirdBridge) return -1;
-        if (!a.meta.usesThirdBridge && b.meta.usesThirdBridge) return 1;
-        if (a.meta.usesForbiddenTirBridge && !b.meta.usesForbiddenTirBridge) return 1;
-        if (!a.meta.usesForbiddenTirBridge && b.meta.usesForbiddenTirBridge) return -1;
-        return 0;
-      });
-
-      return unique.slice(0, 4).map((r, idx) => {
-        let badgeText = '';
-        let shortTag = 'Standart Rota';
-        if (r.meta.usesThirdBridge) {
-          badgeText = ' • TIR Zorunlu: 3. Köprü (O-7)';
-          shortTag = '3. Köprü (O-7)';
-        } else if (r.meta.usesForbiddenTirBridge) {
-          badgeText = ' • TIR Geçişi Yasak Köprü!';
-          shortTag = 'TIR Yasak Köprü';
-        } else if (r.meta.highways.length > 0) {
-          badgeText = ` • ${r.meta.highways.join(', ')} Ücretli`;
-          shortTag = `${r.meta.highways[0]} Otoyolu`;
-        } else if (r.meta.hasToll) {
-          badgeText = ' • Ücretli Geçiş';
-          shortTag = 'Ücretli Geçiş';
-        }
-
-        const roadName = r.summary ? ` (${r.summary})` : '';
-        return {
-          index: idx,
-          label: idx === 0 ? `1. Ana Rota${roadName}` : `${idx + 1}. Alternatif${roadName}`,
-          shortTag,
-          badgeText,
-          isTirForbidden: r.meta.usesForbiddenTirBridge && !r.meta.usesThirdBridge,
-          isTirMandatory: r.meta.usesThirdBridge,
-          hasToll: r.meta.hasToll,
-          netTollCost: r.meta.netTollCost,
-          tollSummaryText: r.meta.tollSummaryText,
-          km: r.km,
-          durationText: r.durationText,
-          coords: r.coords
-        };
-      });
-    }
-
     async function calculateRoute() {
       availableRoutes = [];
       selectedRouteIndex = 0;
 
       const origin = { lat: startPoint.lat, lng: startPoint.lng };
       const destination = { lat: endPoint.lat, lng: endPoint.lng };
-      const mandatoryBridgeWps = getMandatoryThirdBridgeWaypoints(origin, destination);
+      const yssWaypoint = { lat: 41.2028, lng: 29.1117 }; // Yavuz Sultan Selim Köprüsü (O-7)
 
-      // 1A. Yeni Google Routes API v2
+      // 1A. Önce yeni Google Routes API v2 (routes.googleapis.com) ile dene
       if (appSettings.googleApiKey && appSettings.googleApiKey.length > 10) {
         let v2Routes = await fetchGoogleRoutesV2(appSettings.googleApiKey, origin, destination, null);
         if (v2Routes.length > 0) {
-          const hasThirdBridgeAlready = v2Routes.some(r => r.meta.usesThirdBridge);
-          if (mandatoryBridgeWps && !hasThirdBridgeAlready) {
-            const tirV2 = await fetchGoogleRoutesV2(appSettings.googleApiKey, origin, destination, mandatoryBridgeWps);
+          const needsTirBridgeInjection = v2Routes.some(r => r.meta.crossesBosphorus) &&
+                                          !v2Routes.some(r => r.meta.usesThirdBridge);
+          if (needsTirBridgeInjection) {
+            const tirV2 = await fetchGoogleRoutesV2(appSettings.googleApiKey, origin, destination, yssWaypoint);
             if (tirV2.length > 0) {
+              tirV2[0].summary = 'O-7 (Yavuz Sultan Selim Köprüsü)';
+              tirV2[0].meta.usesThirdBridge = true;
+              tirV2[0].meta.hasToll = true;
+              if (!tirV2[0].meta.highways.includes('O-7')) tirV2[0].meta.highways.unshift('O-7');
               v2Routes.unshift(tirV2[0]);
             }
           }
-          availableRoutes = formatParsedRoutesToAvailable(v2Routes);
+
+          v2Routes.sort((a, b) => {
+            if (a.meta.usesThirdBridge && !b.meta.usesThirdBridge) return -1;
+            if (!a.meta.usesThirdBridge && b.meta.usesThirdBridge) return 1;
+            if (a.meta.usesForbiddenTirBridge && !b.meta.usesForbiddenTirBridge) return 1;
+            if (!a.meta.usesForbiddenTirBridge && b.meta.usesForbiddenTirBridge) return -1;
+            return 0;
+          });
+
+          availableRoutes = v2Routes.slice(0, 4).map((r, idx) => {
+            let badgeText = '';
+            if (r.meta.usesThirdBridge) {
+              badgeText = ' • TIR Zorunlu (3. Köprü / O-7)';
+            } else if (r.meta.usesForbiddenTirBridge) {
+              badgeText = ' • TIR Yasaklı Köprü!';
+            } else if (r.meta.highways.length > 0) {
+              badgeText = ` • ${r.meta.highways.join(', ')} Ücretli`;
+            } else if (r.meta.hasToll) {
+              badgeText = ' • Ücretli Yol';
+            }
+
+            const roadName = r.summary ? ` (${r.summary})` : '';
+            return {
+              index: idx,
+              label: idx === 0 ? `1. Ana Rota${roadName}` : `${idx + 1}. Alternatif${roadName}`,
+              badgeText,
+              isTirForbidden: r.meta.usesForbiddenTirBridge && !r.meta.usesThirdBridge,
+              isTirMandatory: r.meta.usesThirdBridge,
+              hasToll: r.meta.hasToll,
+              km: r.km,
+              durationText: r.durationText,
+              coords: r.coords
+            };
+          });
         }
       }
 
-      // 1B. Klasik Google Directions API (Yedek)
+      // 1B. Eğer eski Directions API aktifse yedek olarak onunla dene
       if (availableRoutes.length === 0 && mapEngine === 'google' && window.google && google.maps && google.maps.DirectionsService) {
         const directionsService = new google.maps.DirectionsService();
+
         let gRoutes = await fetchGoogleDirectionsPromise(directionsService, {
           origin,
           destination,
@@ -1741,55 +1637,43 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
             const durationText = leg.duration ? leg.duration.text : '';
             const coords = r.overview_path.map(p => ({ lat: p.lat(), lng: p.lng() }));
             const stepTexts = (leg.steps || []).map(s => s.instructions || '');
-            const meta = analyzeRouteRoadDetails(r.summary, stepTexts, coords, km, false);
-            return { summary: r.summary || '', km, durationText, coords, meta };
+            const meta = analyzeRouteRoadDetails(r.summary, stepTexts, coords);
+            return {
+              summary: r.summary || '',
+              km,
+              durationText,
+              coords,
+              meta
+            };
           });
 
-          const hasThirdBridgeAlready = parsedRoutes.some(r => r.meta.usesThirdBridge);
-          if (mandatoryBridgeWps && !hasThirdBridgeAlready) {
+          const needsTirBridgeInjection = parsedRoutes.some(r => r.meta.crossesBosphorus) &&
+                                          !parsedRoutes.some(r => r.meta.usesThirdBridge);
+
+          if (needsTirBridgeInjection) {
             const tirRoutes = await fetchGoogleDirectionsPromise(directionsService, {
               origin,
               destination,
-              waypoints: mandatoryBridgeWps.map(wp => ({ location: wp, stopover: true })),
+              waypoints: [{ location: yssWaypoint, stopover: false }],
               travelMode: google.maps.TravelMode.DRIVING,
               unitSystem: google.maps.UnitSystem.METRIC,
               region: 'TR'
             });
+
             if (tirRoutes.length > 0) {
               const r = tirRoutes[0];
-              const totalMeters = r.legs.reduce((sum, l) => sum + (l.distance ? l.distance.value : 0), 0);
-              const km = Math.round(totalMeters / 1000);
-              const durationText = r.legs[0] && r.legs[0].duration ? r.legs[0].duration.text : '';
+              const leg = r.legs[0];
+              const km = Math.round(leg.distance.value / 1000);
+              const durationText = leg.duration ? leg.duration.text : '';
               const coords = r.overview_path.map(p => ({ lat: p.lat(), lng: p.lng() }));
-              const meta = analyzeRouteRoadDetails('O-7 Yavuz Sultan Selim', [], coords, km, true);
-              parsedRoutes.unshift({ summary: 'O-7 (3. Köprü / Yavuz Sultan Selim)', km, durationText, coords, meta });
-            }
-          }
+              const stepTexts = (leg.steps || []).map(s => s.instructions || '');
+              const meta = analyzeRouteRoadDetails('O-7 / Yavuz Sultan Selim Köprüsü', stepTexts, coords);
+              meta.usesThirdBridge = true;
+              meta.hasToll = true;
+              if (!meta.highways.includes('O-7')) meta.highways.unshift('O-7');
 
-          availableRoutes = formatParsedRoutesToAvailable(parsedRoutes);
-        }
-      }
-
-      // 2. OSRM (Çift noktalı YSS geçişi dahil)
-      if (availableRoutes.length === 0) {
-        try {
-          let parsedOsrm = [];
-
-          if (mandatoryBridgeWps) {
-            const wpCoordStr = mandatoryBridgeWps.map(wp => `${wp.lng},${wp.lat}`).join(';');
-            const yssUrl = `https://router.project-osrm.org/route/v1/driving/${startPoint.lng},${startPoint.lat};${wpCoordStr};${endPoint.lng},${endPoint.lat}?overview=full&geometries=geojson`;
-            const yssRes = await fetch(yssUrl);
-            const yssData = await yssRes.json();
-            if (yssData && yssData.code === 'Ok' && yssData.routes && yssData.routes.length > 0) {
-              const r = yssData.routes[0];
-              const km = Math.round(r.distance / 1000);
-              const hours = Math.floor(r.duration / 3600);
-              const mins = Math.round((r.duration % 3600) / 60);
-              const durationText = hours > 0 ? `~${hours} sa ${mins} dk` : `~${mins} dk`;
-              const coords = r.geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] }));
-              const meta = analyzeRouteRoadDetails('O-7 Yavuz Sultan Selim', [], coords, km, true);
-              parsedOsrm.push({
-                summary: 'O-7 (3. Köprü / Yavuz Sultan Selim)',
+              parsedRoutes.unshift({
+                summary: 'O-7 (Yavuz Sultan Selim Köprüsü)',
                 km,
                 durationText,
                 coords,
@@ -1798,52 +1682,89 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
             }
           }
 
+          parsedRoutes.sort((a, b) => {
+            if (a.meta.usesThirdBridge && !b.meta.usesThirdBridge) return -1;
+            if (!a.meta.usesThirdBridge && b.meta.usesThirdBridge) return 1;
+            if (a.meta.usesForbiddenTirBridge && !b.meta.usesForbiddenTirBridge) return 1;
+            if (!a.meta.usesForbiddenTirBridge && b.meta.usesForbiddenTirBridge) return -1;
+            return 0;
+          });
+
+          availableRoutes = parsedRoutes.slice(0, 4).map((r, idx) => {
+            let badgeText = '';
+            if (r.meta.usesThirdBridge) {
+              badgeText = ' • TIR Zorunlu (3. Köprü / O-7)';
+            } else if (r.meta.usesForbiddenTirBridge) {
+              badgeText = ' • TIR Yasaklı Köprü!';
+            } else if (r.meta.highways.length > 0) {
+              badgeText = ` • ${r.meta.highways.join(', ')} Ücretli`;
+            } else if (r.meta.hasToll) {
+              badgeText = ' • Ücretli Yol';
+            }
+
+            const roadName = r.summary ? ` (${r.summary})` : '';
+            return {
+              index: idx,
+              label: idx === 0 ? `1. Ana Rota${roadName}` : `${idx + 1}. Alternatif${roadName}`,
+              badgeText,
+              isTirForbidden: r.meta.usesForbiddenTirBridge && !r.meta.usesThirdBridge,
+              isTirMandatory: r.meta.usesThirdBridge,
+              hasToll: r.meta.hasToll,
+              km: r.km,
+              durationText: r.durationText,
+              coords: r.coords
+            };
+          });
+        }
+      }
+
+      // 2. Google yanıt vermezse OSRM üzerinden alternatif rotaları çek
+      if (availableRoutes.length === 0) {
+        try {
           const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${startPoint.lng},${startPoint.lat};${endPoint.lng},${endPoint.lat}?overview=full&geometries=geojson&alternatives=true`;
           const res = await fetch(osrmUrl);
           const data = await res.json();
 
           if (data && data.code === 'Ok' && data.routes && data.routes.length > 0) {
-            data.routes.slice(0, 3).forEach((r) => {
+            availableRoutes = data.routes.slice(0, 3).map((r, idx) => {
               const km = Math.round(r.distance / 1000);
               const hours = Math.floor(r.duration / 3600);
               const mins = Math.round((r.duration % 3600) / 60);
               const durationText = hours > 0 ? `~${hours} sa ${mins} dk` : `~${mins} dk`;
               const coords = r.geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] }));
-              const meta = analyzeRouteRoadDetails('', [], coords, km, false);
-              parsedOsrm.push({
-                summary: meta.usesThirdBridge ? 'O-7 (3. Köprü / Yavuz Sultan Selim)' : (meta.usesForbiddenTirBridge ? 'FSM / 15 Temmuz Köprüsü' : ''),
+              const meta = analyzeRouteRoadDetails('', [], coords);
+              return {
+                index: idx,
+                label: idx === 0 ? '1. Ana Rota (Önerilen)' : `${idx + 1}. Alternatif Güzergah`,
+                badgeText: meta.crossesBosphorus ? ' • Boğaz Geçişi (3. Köprü Kontrol)' : '',
+                isTirForbidden: false,
+                isTirMandatory: false,
+                hasToll: false,
                 km,
                 durationText,
-                coords,
-                meta
-              });
+                coords
+              };
             });
-          }
-
-          if (parsedOsrm.length > 0) {
-            availableRoutes = formatParsedRoutesToAvailable(parsedOsrm);
           }
         } catch (e) {}
       }
 
-      // 3. Kuş uçuşu yedek hesaplama
+      // 3. Her iki servis de erişilemezse kuş uçuşu * 1.22 karayolu katsayısı ile yedek rota üret
       if (availableRoutes.length === 0) {
         const km = estimateRoadDistanceKm(startPoint.lat, startPoint.lng, endPoint.lat, endPoint.lng);
-        const isMustBridge = Boolean(mandatoryBridgeWps);
-        const meta = analyzeRouteRoadDetails('', [], [origin, destination], km, isMustBridge);
         availableRoutes = [{
           index: 0,
-          label: isMustBridge ? '1. Ana Rota (O-7 / 3. Köprü)' : '1. Tahmini Güzergah',
-          shortTag: isMustBridge ? '3. Köprü (O-7)' : 'Tahmini Rota',
-          badgeText: isMustBridge ? ' • TIR Zorunlu: 3. Köprü (O-7)' : '',
+          label: '1. Tahmini Güzergah',
+          badgeText: '',
           isTirForbidden: false,
-          isTirMandatory: isMustBridge,
-          hasToll: meta.hasToll,
-          netTollCost: meta.netTollCost,
-          tollSummaryText: meta.tollSummaryText,
+          isTirMandatory: false,
+          hasToll: false,
           km,
           durationText: `~${Math.max(1, Math.round(km / 75))} sa`,
-          coords: [origin, destination]
+          coords: [
+            { lat: startPoint.lat, lng: startPoint.lng },
+            { lat: endPoint.lat, lng: endPoint.lng }
+          ]
         }];
       }
 
@@ -1856,8 +1777,6 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
       const active = availableRoutes[index];
       currentDistanceKm = active.km;
       document.getElementById('distanceDisplay').textContent = currentDistanceKm.toLocaleString('tr-TR');
-      document.getElementById('compactRouteTag').textContent = active.shortTag || 'Standart Rota';
-      document.getElementById('drawerRouteBadge').textContent = `${availableRoutes.length} rota`;
 
       renderRouteAlternatives();
       drawAllRoutesOnMap();
@@ -1880,13 +1799,13 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
 
       availableRoutes.forEach((route, idx) => {
         const isSelected = idx === selectedRouteIndex;
-        const totalWithTolls = computePriceForKm(route.km) + (route.netTollCost || 0);
+        const price = computePriceForKm(route.km);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.onclick = () => selectRoute(idx);
         btn.className = isSelected
-          ? 'w-full text-left px-2.5 py-2 rounded-xl border-2 border-navy-900 bg-slate-50 flex items-center justify-between gap-2 transition'
-          : 'w-full text-left px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-between gap-2 transition';
+          ? 'w-full text-left px-3 py-2 rounded-xl border-2 border-navy-900 bg-slate-50 flex items-center justify-between gap-2 transition'
+          : 'w-full text-left px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-between gap-2 transition';
 
         const statusBadgeHtml = route.isTirMandatory
           ? `<span class="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">TIR Zorunlu: 3. Köprü (O-7)</span>`
@@ -1900,12 +1819,12 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full shrink-0 ${isSelected ? 'bg-navy-900' : 'bg-blue-500'}"></span>
-              <span class="text-[11px] font-bold truncate ${isSelected ? 'text-navy-900' : 'text-slate-700'}">${route.label}</span>
+              <span class="text-xs font-bold truncate ${isSelected ? 'text-navy-900' : 'text-slate-700'}">${route.label}</span>
             </div>
-            <div class="text-[10px] text-slate-500 ml-3.5">${route.km.toLocaleString('tr-TR')} km • ${route.durationText}</div>
+            <div class="text-[11px] text-slate-500 ml-3.5">${route.km.toLocaleString('tr-TR')} km • ${route.durationText}</div>
             ${statusBadgeHtml ? `<div class="ml-3.5">${statusBadgeHtml}</div>` : ''}
           </div>
-          <span class="text-xs font-extrabold shrink-0 ${isSelected ? 'text-navy-900' : 'text-slate-600'}">${totalWithTolls.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</span>
+          <span class="text-xs font-extrabold shrink-0 ${isSelected ? 'text-navy-900' : 'text-slate-600'}">${price.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</span>
         `;
         listEl.appendChild(btn);
       });
@@ -1914,8 +1833,8 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
     function drawAllRoutesOnMap() {
       const isMobile = window.innerWidth < 640;
       const cardEl = document.getElementById('mainControlCard');
-      const cardHeight = cardEl ? cardEl.offsetHeight : 230;
-      const mobileTopPad = isMobile ? Math.min(cardHeight + 20, Math.floor(window.innerHeight * 0.48)) : 60;
+      const cardHeight = cardEl ? cardEl.offsetHeight : 340;
+      const mobileTopPad = isMobile ? Math.min(cardHeight + 24, Math.floor(window.innerHeight * 0.58)) : 60;
 
       if (mapEngine === 'google' && gMap) {
         gRoutePolylines.forEach(p => p.setMap(null));
@@ -1925,14 +1844,15 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
         bounds.extend({ lat: startPoint.lat, lng: startPoint.lng });
         bounds.extend({ lat: endPoint.lat, lng: endPoint.lng });
 
+        // Önce seçili olmayan alternatifleri belirgin kesikli mavi çiz
         availableRoutes.forEach((route, idx) => {
           if (idx === selectedRouteIndex) return;
           route.coords.forEach(c => bounds.extend(c));
           const altLine = new google.maps.Polyline({
             path: route.coords,
             geodesic: true,
-            strokeColor: route.isTirForbidden ? '#E11D48' : '#2563EB',
-            strokeOpacity: 0.72,
+            strokeColor: '#2563EB',
+            strokeOpacity: 0.75,
             strokeWeight: 5,
             zIndex: 1,
             map: gMap
@@ -1941,6 +1861,7 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
           gRoutePolylines.push(altLine);
         });
 
+        // Seçili aktif rotayı koyu lacivert üstte çiz
         const active = availableRoutes[selectedRouteIndex];
         if (active) {
           active.coords.forEach(c => bounds.extend(c));
@@ -1957,9 +1878,9 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
         }
 
         if (isMobile) {
-          gMap.fitBounds(bounds, { top: mobileTopPad, right: 24, bottom: 32, left: 24 });
+          gMap.fitBounds(bounds, { top: mobileTopPad, right: 28, bottom: 36, left: 28 });
         } else {
-          gMap.fitBounds(bounds, { top: 60, right: 60, bottom: 60, left: 400 });
+          gMap.fitBounds(bounds, { top: 60, right: 60, bottom: 60, left: 430 });
         }
       } else if (leafletMap) {
         leafletRouteLayers.forEach(layer => leafletMap.removeLayer(layer));
@@ -1970,15 +1891,16 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
           [endPoint.lat, endPoint.lng]
         ];
 
+        // Önce alternatif rotaları kesikli mavi renkte çiz (tıklanabilir)
         availableRoutes.forEach((route, idx) => {
           if (idx === selectedRouteIndex) return;
           const latlngs = route.coords.map(c => [c.lat, c.lng]);
           allLatLngs.push(...latlngs);
 
           const altPoly = L.polyline(latlngs, {
-            color: route.isTirForbidden ? '#E11D48' : '#2563EB',
+            color: '#2563EB',
             weight: 5,
-            opacity: 0.72,
+            opacity: 0.75,
             dashArray: '8, 8'
           }).addTo(leafletMap);
 
@@ -1986,6 +1908,7 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
           leafletRouteLayers.push(altPoly);
         });
 
+        // Seçili rotayı koyu lacivert kalın çiz
         const active = availableRoutes[selectedRouteIndex];
         if (active) {
           const latlngs = active.coords.map(c => [c.lat, c.lng]);
@@ -2001,9 +1924,9 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
         }
 
         if (isMobile) {
-          leafletMap.fitBounds(L.latLngBounds(allLatLngs), { paddingTopLeft: [20, mobileTopPad], paddingBottomRight: [20, 28] });
+          leafletMap.fitBounds(L.latLngBounds(allLatLngs), { paddingTopLeft: [24, mobileTopPad], paddingBottomRight: [24, 32] });
         } else {
-          leafletMap.fitBounds(L.latLngBounds(allLatLngs), { paddingTopLeft: [390, 50], paddingBottomRight: [50, 50] });
+          leafletMap.fitBounds(L.latLngBounds(allLatLngs), { paddingTopLeft: [420, 50], paddingBottomRight: [50, 50] });
         }
       }
     }
@@ -2020,7 +1943,7 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
     }
 
     // =========================================================================
-    // 8. DİNAMİK BAREM + OTOYOL/KÖPRÜ GEÇİŞ MALİYETİ HESAPLAMA
+    // 9. DİNAMİK BAREM FİYAT HESAPLAMA FORMÜLÜ
     // =========================================================================
     function computePriceForKm(km) {
       if (km <= 0) return 0;
@@ -2039,43 +1962,32 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
     }
 
     function calculatePrice() {
-      const baseFreight = computePriceForKm(currentDistanceKm);
-      const activeRoute = availableRoutes[selectedRouteIndex];
-      const netTollCost = activeRoute ? (activeRoute.netTollCost || 0) : 0;
-      const tollLabel = activeRoute ? (activeRoute.tollSummaryText || 'Ücretli geçiş tespit edilmedi') : 'Ücretli geçiş tespit edilmedi';
+      const totalPrice = computePriceForKm(currentDistanceKm);
+      const perTonPrice = totalPrice / 27;
 
-      const grandTotal = baseFreight + netTollCost;
-      const perTonPrice = grandTotal / 27;
+      document.getElementById('priceDisplay').textContent = totalPrice.toLocaleString('tr-TR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
 
-      const fmt = (val) => val.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-      document.getElementById('baseFreightDisplay').textContent = `${fmt(baseFreight)} ₺ + KDV`;
-      document.getElementById('tollCostDisplay').textContent = `+ ${fmt(netTollCost)} ₺ + KDV`;
-      document.getElementById('tollDetailLabel').textContent = tollLabel;
-      document.getElementById('priceDisplay').textContent = fmt(grandTotal);
-      document.getElementById('tonPriceDisplay').textContent = fmt(perTonPrice);
+      document.getElementById('tonPriceDisplay').textContent = perTonPrice.toLocaleString('tr-TR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
     }
 
     // =========================================================================
-    // 9. PAYLAŞIM, GOOGLE MAPS LİNKİ VE BİLDİRİM YARDIMCILARI
+    // 10. PAYLAŞIM, GOOGLE MAPS LİNKİ VE BİLDİRİM YARDIMCILARI
     // =========================================================================
     function openGoogleMapsRoute() {
-      const active = availableRoutes[selectedRouteIndex];
-      const wps = getMandatoryThirdBridgeWaypoints(startPoint, endPoint);
-      const viaParam = active && active.isTirMandatory && wps
-        ? `&waypoints=${wps.map(w => `${w.lat},${w.lng}`).join('|')}`
-        : '';
-      const url = `https://www.google.com/maps/dir/?api=1&origin=${startPoint.lat},${startPoint.lng}&destination=${endPoint.lat},${endPoint.lng}${viaParam}&travelmode=driving`;
+      const url = `https://www.google.com/maps/dir/?api=1&origin=${startPoint.lat},${startPoint.lng}&destination=${endPoint.lat},${endPoint.lng}&travelmode=driving`;
       window.open(url, '_blank');
     }
 
     function copyQuoteSummary() {
-      const baseText = document.getElementById('baseFreightDisplay').textContent;
-      const tollText = document.getElementById('tollCostDisplay').textContent;
-      const tollDetail = document.getElementById('tollDetailLabel').textContent;
       const priceText = document.getElementById('priceDisplay').textContent;
       const tonPriceText = document.getElementById('tonPriceDisplay').textContent;
-      const summary = `Nakliye Teklifi | ${startPoint.name} -> ${endPoint.name} | Mesafe: ${currentDistanceKm} km | Yol/Yakıt: ${baseText} | Geçiş (${tollDetail}): ${tollText} | Genel Toplam: ${priceText} TL + KDV | Tonaj Birim: ${tonPriceText} TL/TON + KDV`;
+      const summary = `Nakliye Teklifi | ${startPoint.name} -> ${endPoint.name} | Mesafe: ${currentDistanceKm} km | TIR Toplam: ${priceText} TL + KDV | Tonaj Birim: ${tonPriceText} TL/TON + KDV`;
 
       const textarea = document.createElement('textarea');
       textarea.value = summary;
@@ -2084,7 +1996,7 @@ function getMandatoryThirdBridgeWaypoints(origin, destination) {
       document.execCommand('copy');
       document.body.removeChild(textarea);
 
-      showToast('Geçiş ücretleri dahil teklif özeti panoya kopyalandı.');
+      showToast('Nakliye teklif özeti panoya kopyalandı.');
     }
 
     let toastTimeout = null;
