@@ -242,7 +242,7 @@
           </button>
         </div>
 
-        <!-- Kompakt Özet Satırı: Toplam Mesafe + Tahmini Fiyat -->
+        <!-- Kompakt Özet Kutucuğu: Mesafe, Toplam Tutar ve Tutarın Hemen Altında Ton Birim Fiyatı -->
         <div class="mt-2.5 bg-navy-900 text-white rounded-xl p-3 shadow-md flex items-center justify-between gap-2">
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 text-[10px] text-slate-300">
@@ -254,6 +254,9 @@
               <span id="priceDisplay" class="text-xl sm:text-2xl font-extrabold tracking-tight">0,00</span>
               <span class="text-xs font-bold text-emerald-400">₺</span>
               <span class="text-[10px] font-semibold text-slate-400">+ KDV</span>
+            </div>
+            <div class="mt-0.5 text-[11px] font-bold text-emerald-400">
+              <span id="tonPriceDisplay">0,00</span> <span class="text-[10px] font-semibold text-slate-300">TL/TON + KDV</span>
             </div>
           </div>
 
@@ -322,10 +325,6 @@
                 <span id="tollDetailLabel" class="text-[10px] text-slate-400 block truncate">Ücretli geçiş tespit edilmedi</span>
               </div>
               <span id="tollCostDisplay" class="font-bold shrink-0">+ 0,00 ₺ + KDV</span>
-            </div>
-            <div class="pt-1.5 border-t border-white/15 flex items-center justify-between">
-              <span class="font-semibold text-slate-200">TIR (27 Ton) Birim Fiyatı</span>
-              <span class="font-extrabold text-emerald-400"><span id="tonPriceDisplay">0,00</span> TL/TON + KDV</span>
             </div>
             <div class="pt-1.5 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-400">
               <span class="flex items-center gap-1.5">
@@ -502,7 +501,7 @@
             <input
               id="adminGoogleApiKey"
               type="text"
-              placeholder="AIzaSyCAM5L2MMbMT0Qn4bCvo-5Q_3BdS0KgSQA"
+              placeholder="AIzaSy..."
               class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-navy-900"
             />
             <div class="mt-1.5 flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
@@ -585,7 +584,7 @@
         otoyolPerKmGross: 4.80
       },
       sheetApiUrl: '',
-      googleApiKey: 'AIzaSyCAM5L2MMbMT0Qn4bCvo-5Q_3BdS0KgSQA',
+      googleApiKey: '',
       adminPassword: '1234',
       lastFuelSync: ''
     };
@@ -1929,7 +1928,8 @@
 
       availableRoutes.forEach((route, idx) => {
         const isSelected = idx === selectedRouteIndex;
-        const totalWithTolls = computePriceForKm(route.km) + (route.netTollCost || 0);
+        const rawTotal = computePriceForKm(route.km) + (route.netTollCost || 0);
+        const totalWithTolls = roundToStep(rawTotal, 500);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.onclick = () => selectRoute(idx);
@@ -2069,8 +2069,13 @@
     }
 
     // =========================================================================
-    // 8. DİNAMİK BAREM + OTOYOL/KÖPRÜ GEÇİŞ MALİYETİ HESAPLAMA
+    // 8. DİNAMİK BAREM + OTOYOL/KÖPRÜ GEÇİŞ MALİYETİ & YUVARLAMA HESAPLAMA
     // =========================================================================
+    function roundToStep(value, step) {
+      if (!value || value <= 0) return 0;
+      return Math.round(value / step) * step;
+    }
+
     function computePriceForKm(km) {
       if (km <= 0) return 0;
       const barems = normalizeBarems(appSettings.barems);
@@ -2093,12 +2098,16 @@
       const netTollCost = activeRoute ? (activeRoute.netTollCost || 0) : 0;
       const tollLabel = activeRoute ? (activeRoute.tollSummaryText || 'Ücretli geçiş tespit edilmedi') : 'Ücretli geçiş tespit edilmedi';
 
-      const grandTotal = baseFreight + netTollCost;
-      const perTonPrice = grandTotal / 27;
+      const rawTotal = baseFreight + netTollCost;
+      // Toplam tutar 500 ve katlarına, ton fiyatı 50 ve katlarına yuvarlanır
+      const grandTotal = roundToStep(rawTotal, 500);
+      // Alt kırılımda toplam tutar ile birebir tutarlılık için Yol & Yakıt Navlun Bedeli = Yuvarlanmış Toplam - Otoyol/Köprü Geçiş
+      const adjustedBaseFreight = Math.max(0, grandTotal - netTollCost);
+      const perTonPrice = roundToStep(grandTotal / 27, 50);
 
       const fmt = (val) => val.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-      document.getElementById('baseFreightDisplay').textContent = `${fmt(baseFreight)} ₺ + KDV`;
+      document.getElementById('baseFreightDisplay').textContent = `${fmt(adjustedBaseFreight)} ₺ + KDV`;
       document.getElementById('tollCostDisplay').textContent = `+ ${fmt(netTollCost)} ₺ + KDV`;
       document.getElementById('tollDetailLabel').textContent = tollLabel;
       document.getElementById('priceDisplay').textContent = fmt(grandTotal);
