@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nakliye & Navlun Maliyet Hesaplama Sistemi</title>
+  <title>Emak Yapı | Nakliye & Navlun Maliyet Hesaplama Sistemi</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <!-- Leaflet CSS (Yedek Harita) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script>
@@ -121,30 +121,31 @@
   </div>
 
   <!-- Sol Üst Kompakt Yüzen Kontrol Paneli (Mobil Harita Dostu) -->
-  <div style="z-index: 30;" class="fixed top-2.5 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-auto sm:w-[370px] flex flex-col gap-2 pointer-events-none">
+  <div style="z-index: 30;" class="fixed top-2.5 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-auto sm:w-[375px] flex flex-col gap-2 pointer-events-none">
     <div id="mainControlCard" class="bg-white/95 backdrop-blur-md rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-200/80 p-3 sm:p-3.5 pointer-events-auto transition-all duration-200 max-h-[88vh] overflow-y-auto thin-scroll">
       
-      <!-- Üst Başlık Satırı -->
-      <div class="flex items-center justify-between gap-2 mb-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <div class="w-10 h-7 sm:w-12 sm:h-8 rounded-lg bg-navy-900 flex items-center justify-center text-white shadow-sm px-1 shrink-0">
-            <svg class="w-8 h-5 sm:w-10 sm:h-6" viewBox="0 0 120 38" fill="none">
-              <rect x="2" y="4" width="82" height="20" rx="1.8" fill="#F8FAFC" />
-              <rect x="4" y="24.5" width="76" height="2.2" rx="0.8" fill="#94A3B8" />
-              <rect x="59" y="24.5" width="2.2" height="7.5" fill="#94A3B8" />
-              <path d="M76 25.5H114V29H76V25.5Z" fill="#CBD5E1" />
-              <path d="M87 5.5C87 4.4 87.9 3.5 89 3.5H103.5C105.2 3.5 106.7 4.5 107.4 6L113.5 16.5C114.2 17.7 114.6 19.1 114.6 20.5V26.5H87V5.5Z" fill="#E2E8F0" />
-              <path d="M97 8.5H104.8L109.2 15.8H97V8.5Z" fill="#0A192F" />
-              <circle cx="13" cy="31" r="4.3" fill="#06101E" stroke="#E2E8F0" stroke-width="1.3" />
-              <circle cx="22.5" cy="31" r="4.3" fill="#06101E" stroke="#E2E8F0" stroke-width="1.3" />
-              <circle cx="32" cy="31" r="4.3" fill="#06101E" stroke="#E2E8F0" stroke-width="1.3" />
-              <circle cx="77" cy="31" r="4.5" fill="#06101E" stroke="#E2E8F0" stroke-width="1.4" />
-              <circle cx="106.5" cy="31" r="4.5" fill="#06101E" stroke="#E2E8F0" stroke-width="1.4" />
+      <!-- Üst Başlık Satırı (Kurumsal Düz Vektör EMAK Logosu + Başlık) -->
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- EMAK Kurumsal Vektör Logo (Harici dosya gerektirmez, doğrudan SVG) -->
+          <div class="w-10 h-10 rounded-lg overflow-hidden shadow-sm border border-slate-200/90 bg-white shrink-0" title="Emak Yapı">
+            <svg class="w-full h-full block" viewBox="0 0 100 100" fill="none">
+              <rect x="0" y="0" width="100" height="100" fill="#FFFFFF" />
+              <!-- Üst & Sağ Açık Gri Çerçeve -->
+              <polygon points="7,0 100,0 100,93 90,83 90,10 17,10" fill="#A6A8AB" />
+              <!-- Sol & Alt Koyu Lacivert Çerçeve -->
+              <polygon points="0,6 10,16 10,90 83,90 93,100 0,100" fill="#1D154E" />
+              <!-- Üst Satır: EM (Koyu Lacivert #1D154E) -->
+              <path d="M17 20H41V25.5H23.5V30.5H37.5V35.5H23.5V41H41.5V46.5H17V20Z" fill="#1D154E" />
+              <path d="M49 20H56.5L66 34.5L75.5 20H83V46.5H76.5V29.5L66 44.5L55.5 29.5V46.5H49V20Z" fill="#1D154E" />
+              <!-- Alt Satır: Λ (Çizgisiz A) ve K (Açık Gri #D1D3D4) -->
+              <path d="M17 81L29 54.5H35L47 81H40L32 62.5L24 81H17Z" fill="#D1D3D4" />
+              <path d="M55.5 54.5H62V66.5L75 54.5H83.5L68.8 67.2L84 81H75.2L62 68.8V81H55.5V54.5Z" fill="#D1D3D4" />
             </svg>
           </div>
           <div class="min-w-0">
             <h1 class="text-xs sm:text-[13px] font-bold text-navy-900 tracking-tight leading-tight truncate">Nakliye & Rota Hesaplama</h1>
-            <span class="text-[10px] font-medium text-slate-400 block truncate">27 Ton TIR • O-7 / 3. Köprü Uyumlu</span>
+            <span class="text-[10px] font-medium text-slate-400 block truncate">Emak Yapı • 27 Ton TIR Navlun</span>
           </div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
@@ -284,7 +285,7 @@
           </div>
         </div>
 
-        <!-- Açılır Detay & Alternatif Rotalar Çubuğu (Varsayılan Kapalı — Mobilde Harita Görünür Kalır) -->
+        <!-- Açılır Detay & Alternatif Rotalar Çubuğu -->
         <button
           type="button"
           onclick="toggleDetailsDrawer()"
@@ -329,7 +330,7 @@
             <div class="pt-1.5 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-400">
               <span class="flex items-center gap-1.5">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                <span>Güncel Pompa & KGM 4. Sınıf Bazlı</span>
+                <span>Kümülatif Barem & KGM 4. Sınıf</span>
               </span>
               <span id="liveFuelDateText" class="font-medium text-slate-300"></span>
             </div>
@@ -345,9 +346,17 @@
     <div class="bg-white w-full max-w-xs rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
       <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-          </svg>
+          <div class="w-6 h-6 rounded overflow-hidden bg-white shrink-0">
+            <svg class="w-full h-full block" viewBox="0 0 100 100" fill="none">
+              <rect x="0" y="0" width="100" height="100" fill="#FFFFFF" />
+              <polygon points="7,0 100,0 100,93 90,83 90,10 17,10" fill="#A6A8AB" />
+              <polygon points="0,6 10,16 10,90 83,90 93,100 0,100" fill="#1D154E" />
+              <path d="M17 20H41V25.5H23.5V30.5H37.5V35.5H23.5V41H41.5V46.5H17V20Z" fill="#1D154E" />
+              <path d="M49 20H56.5L66 34.5L75.5 20H83V46.5H76.5V29.5L66 44.5L55.5 29.5V46.5H49V20Z" fill="#1D154E" />
+              <path d="M17 81L29 54.5H35L47 81H40L32 62.5L24 81H17Z" fill="#D1D3D4" />
+              <path d="M55.5 54.5H62V66.5L75 54.5H83.5L68.8 67.2L84 81H75.2L62 68.8V81H55.5V54.5Z" fill="#D1D3D4" />
+            </svg>
+          </div>
           <h2 class="text-sm font-bold">Yönetici Girişi</h2>
         </div>
         <button type="button" onclick="closeAdminLoginModal()" class="text-slate-300 hover:text-white p-1">
@@ -376,11 +385,19 @@
   <div id="adminModal" style="z-index: 10000;" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
       <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-2">
-          <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-          </svg>
-          <h2 class="text-sm font-bold tracking-tight">Yönetici Ayar Paneli</h2>
+        <div class="flex items-center gap-2.5">
+          <div class="w-7 h-7 rounded overflow-hidden bg-white shrink-0">
+            <svg class="w-full h-full block" viewBox="0 0 100 100" fill="none">
+              <rect x="0" y="0" width="100" height="100" fill="#FFFFFF" />
+              <polygon points="7,0 100,0 100,93 90,83 90,10 17,10" fill="#A6A8AB" />
+              <polygon points="0,6 10,16 10,90 83,90 93,100 0,100" fill="#1D154E" />
+              <path d="M17 20H41V25.5H23.5V30.5H37.5V35.5H23.5V41H41.5V46.5H17V20Z" fill="#1D154E" />
+              <path d="M49 20H56.5L66 34.5L75.5 20H83V46.5H76.5V29.5L66 44.5L55.5 29.5V46.5H49V20Z" fill="#1D154E" />
+              <path d="M17 81L29 54.5H35L47 81H40L32 62.5L24 81H17Z" fill="#D1D3D4" />
+              <path d="M55.5 54.5H62V66.5L75 54.5H83.5L68.8 67.2L84 81H75.2L62 68.8V81H55.5V54.5Z" fill="#D1D3D4" />
+            </svg>
+          </div>
+          <h2 class="text-sm font-bold tracking-tight">Emak Yapı • Yönetici Ayar Paneli</h2>
         </div>
         <div class="flex items-center gap-1">
           <button type="button" onclick="lockAdminSession()" title="Oturumu Kilitle" class="text-xs font-semibold text-amber-300 hover:text-amber-200 px-2 py-1 rounded-lg hover:bg-white/10 transition">
@@ -393,14 +410,17 @@
       </div>
 
       <div class="p-5 flex flex-col gap-4 overflow-y-auto thin-scroll">
-        <!-- 1. Dinamik Barem Katsayıları ve Yakıt Oranı -->
+        <!-- 1. Kümülatif Barem Katsayıları ve Yakıt Oranı -->
         <div>
           <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">1. Hesaplama Baremleri, Mazot & Yakıt</h3>
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">1. Kümülatif Barem Dilimleri, Mazot & Yakıt</h3>
+              <span class="text-[10px] text-slate-400">Her dilim kendi katsayısıyla çarpılarak toplanır (mesafe arttıkça fiyat düşmez).</span>
+            </div>
             <button
               type="button"
               onclick="addBaremTier()"
-              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition active:scale-95"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition active:scale-95 shrink-0"
             >
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
               <span>Barem Ekle</span>
@@ -442,7 +462,7 @@
 
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
               <label for="adminFuelRatio" class="block text-xs font-bold text-slate-700">Yakıt Çarpanı (%35 = 0.35)</label>
-              <span class="text-[10px] text-slate-400 block mb-1.5">Barem KM × Çarpan × Mazot</span>
+              <span class="text-[10px] text-slate-400 block mb-1.5">Kümülatif Barem KM × Çarpan × Mazot</span>
               <input
                 id="adminFuelRatio"
                 type="number"
@@ -501,7 +521,7 @@
             <input
               id="adminGoogleApiKey"
               type="text"
-              placeholder="AIzaSy..."
+              placeholder="AIzaSyCAM5L2MMbMT0Qn4bCvo-5Q_3BdS0KgSQA"
               class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-navy-900"
             />
             <div class="mt-1.5 flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
@@ -559,22 +579,20 @@
 
   <script>
     // =========================================================================
-    // 1. VARSAYILAN AYARLAR VE KGM 4. SINIF TIR TARİFELERİ
+    // 1. VARSAYILAN AYARLAR (KÜMÜLATİF BAREM DİLİMLERİ & KGM 4. SINIF TARİFELERİ)
     // =========================================================================
-    const STORAGE_KEY = 'emakyapi_nakliye_settings_v5';
+    const STORAGE_KEY = 'emakyapi_nakliye_settings_v6_cumulative';
     const AUTH_SESSION_KEY = 'emakyapi_nakliye_admin_auth';
 
-    // Yavuz Sultan Selim Köprüsü (O-7) Transit Geçiş Noktası (Sürüş yönü açısı ile U dönüşünü önler)
     const YSS_BRIDGE_CENTER = { lat: 41.2036, lng: 29.1105 };
 
     const DEFAULT_SETTINGS = {
       dieselPrice: 89.38,
       fuelRatio: 0.35,
       barems: [
-        { maxKm: 250, multiplier: 2.30 },
+        { maxKm: 250, multiplier: 2.50 },
         { maxKm: 600, multiplier: 2.00 },
-        { maxKm: 1500, multiplier: 1.80 },
-        { maxKm: 2000, multiplier: 1.60 },
+        { maxKm: 1000, multiplier: 1.80 },
         { maxKm: null, multiplier: 1.50 }
       ],
       tolls: {
@@ -584,7 +602,7 @@
         otoyolPerKmGross: 4.80
       },
       sheetApiUrl: '',
-      googleApiKey: '',
+      googleApiKey: 'AIzaSyCAM5L2MMbMT0Qn4bCvo-5Q_3BdS0KgSQA',
       adminPassword: '1234',
       lastFuelSync: ''
     };
@@ -1421,7 +1439,7 @@
 
       calculatePrice();
       renderRouteAlternatives();
-      showToast('Yönetici ayarları ve KGM geçiş tarifeleri kaydedildi.');
+      showToast('Kümülatif baremler ve KGM geçiş tarifeleri kaydedildi.');
     }
 
     function resetAdminDefaults() {
@@ -1439,7 +1457,7 @@
       document.getElementById('adminGoogleApiKey').value = '';
       calculatePrice();
       renderRouteAlternatives();
-      showToast('Varsayılan ayarlara dönüldü.');
+      showToast('Varsayılan kümülatif ayarlara dönüldü.');
     }
 
     function copyCurrentOrigin() {
@@ -1532,12 +1550,10 @@
             if (c.lng < 29.02) hasWest = true;
             if (c.lng > 29.09) hasEast = true;
           }
-          // 3. Köprü (Yavuz Sultan Selim) gerçek köprü tabliyesi koordinatından geçiş
           if (Math.abs(c.lat - 41.2036) < 0.018 && Math.abs(c.lng - 29.1105) < 0.025) {
             usesThirdBridge = true;
             usesForbiddenTirBridge = false;
           }
-          // FSM (41.091, 29.061) veya 15 Temmuz (41.045, 29.034) köprüsü yakınından geçiş
           if (!usesThirdBridge && ((Math.abs(c.lat - 41.091) < 0.015 && Math.abs(c.lng - 29.061) < 0.02) ||
                                    (Math.abs(c.lat - 41.045) < 0.015 && Math.abs(c.lng - 29.034) < 0.02))) {
             usesForbiddenTirBridge = true;
@@ -1619,7 +1635,6 @@
         };
 
         if (hasWaypoints) {
-          // Anadolu -> Avrupa ise 285° (Batı), Avrupa -> Anadolu ise 105° (Doğu) yön açısı vererek U dönüşünü engelle
           const headingAngle = origin.lng > destination.lng ? 285 : 105;
           body.intermediates = viaWaypoints.map(wp => ({
             via: true,
@@ -2069,7 +2084,7 @@
     }
 
     // =========================================================================
-    // 8. DİNAMİK BAREM + OTOYOL/KÖPRÜ GEÇİŞ MALİYETİ & YUVARLAMA HESAPLAMA
+    // 8. KÜMÜLATİF BAREM + OTOYOL/KÖPRÜ GEÇİŞ MALİYETİ & YUVARLAMA HESAPLAMA
     // =========================================================================
     function roundToStep(value, step) {
       if (!value || value <= 0) return 0;
@@ -2079,17 +2094,24 @@
     function computePriceForKm(km) {
       if (km <= 0) return 0;
       const barems = normalizeBarems(appSettings.barems);
-      let multiplier = barems[barems.length - 1].multiplier;
+
+      let cumulativeBaremKm = 0;
+      let prevLimit = 0;
 
       for (let i = 0; i < barems.length; i++) {
-        if (barems[i].maxKm === null || km <= barems[i].maxKm) {
-          multiplier = barems[i].multiplier;
+        const tier = barems[i];
+        if (tier.maxKm === null || km <= tier.maxKm) {
+          const segmentKm = Math.max(0, km - prevLimit);
+          cumulativeBaremKm += segmentKm * tier.multiplier;
           break;
+        } else {
+          const segmentKm = Math.max(0, tier.maxKm - prevLimit);
+          cumulativeBaremKm += segmentKm * tier.multiplier;
+          prevLimit = tier.maxKm;
         }
       }
 
-      const baremKm = km * multiplier;
-      return baremKm * appSettings.fuelRatio * appSettings.dieselPrice;
+      return cumulativeBaremKm * appSettings.fuelRatio * appSettings.dieselPrice;
     }
 
     function calculatePrice() {
@@ -2099,9 +2121,7 @@
       const tollLabel = activeRoute ? (activeRoute.tollSummaryText || 'Ücretli geçiş tespit edilmedi') : 'Ücretli geçiş tespit edilmedi';
 
       const rawTotal = baseFreight + netTollCost;
-      // Toplam tutar 500 ve katlarına, ton fiyatı 50 ve katlarına yuvarlanır
       const grandTotal = roundToStep(rawTotal, 500);
-      // Alt kırılımda toplam tutar ile birebir tutarlılık için Yol & Yakıt Navlun Bedeli = Yuvarlanmış Toplam - Otoyol/Köprü Geçiş
       const adjustedBaseFreight = Math.max(0, grandTotal - netTollCost);
       const perTonPrice = roundToStep(grandTotal / 27, 50);
 
@@ -2133,7 +2153,7 @@
       const tollDetail = document.getElementById('tollDetailLabel').textContent;
       const priceText = document.getElementById('priceDisplay').textContent;
       const tonPriceText = document.getElementById('tonPriceDisplay').textContent;
-      const summary = `Nakliye Teklifi | ${startPoint.name} -> ${endPoint.name} | Mesafe: ${currentDistanceKm} km | Yol/Yakıt: ${baseText} | Geçiş (${tollDetail}): ${tollText} | Genel Toplam: ${priceText} TL + KDV | Tonaj Birim: ${tonPriceText} TL/TON + KDV`;
+      const summary = `Emak Yapı Nakliye Teklifi | ${startPoint.name} -> ${endPoint.name} | Mesafe: ${currentDistanceKm} km | Yol/Yakıt: ${baseText} | Geçiş (${tollDetail}): ${tollText} | Genel Toplam: ${priceText} TL + KDV | Tonaj Birim: ${tonPriceText} TL/TON + KDV`;
 
       const textarea = document.createElement('textarea');
       textarea.value = summary;
@@ -2142,7 +2162,7 @@
       document.execCommand('copy');
       document.body.removeChild(textarea);
 
-      showToast('Geçiş ücretleri dahil teklif özeti panoya kopyalandı.');
+      showToast('Emak Yapı teklif özeti panoya kopyalandı.');
     }
 
     let toastTimeout = null;
