@@ -105,29 +105,52 @@
   <div id="map"></div>
 
   <!-- Sağ Üst: Gizli Yönetici Erişim Butonu (Sadece URL'de ?yonetici=1 varsa görünür) -->
-  <div id="adminTriggerWrap" style="z-index: 9999;" class="fixed top-3 right-3 sm:top-4 sm:right-4 hidden items-center gap-2 pointer-events-auto">
-    <button
-      type="button"
-      onclick="openAdminModal()"
-      title="Yönetici Ayarları"
-      class="cursor-pointer flex items-center gap-1.5 bg-white/95 hover:bg-white backdrop-blur-md text-navy-900 border border-slate-200/90 shadow-lg shadow-slate-900/10 px-3 py-2 rounded-xl text-xs font-semibold transition active:scale-95"
-    >
-      <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-      </svg>
-      <span>Yönetici</span>
-    </button>
-    <button
-      type="button"
-      id="visitorRadarToggleBtn"
-      onclick="toggleVisitorRadarLayer()"
-      title="Ziyaretçi Arama Konumlarını Haritada Göster / Gizle"
-      class="hidden cursor-pointer items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white shadow-lg shadow-amber-900/20 px-3 py-2 rounded-xl text-xs font-bold transition active:scale-95"
-    >
-      <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
-      <span>Müşteri Aramaları (<span id="visitorSearchCountBadge">0</span>)</span>
-    </button>
+  <div id="adminTriggerWrap" style="z-index: 9999;" class="fixed top-3 right-3 sm:top-4 sm:right-4 hidden flex-col items-end gap-2 pointer-events-none">
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button
+        type="button"
+        onclick="openAdminModal()"
+        title="Yönetici Ayarları"
+        class="cursor-pointer flex items-center gap-1.5 bg-white/95 hover:bg-white backdrop-blur-md text-navy-900 border border-slate-200/90 shadow-lg shadow-slate-900/10 px-3 py-2 rounded-xl text-xs font-semibold transition active:scale-95"
+      >
+        <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span>Yönetici</span>
+      </button>
+      <button
+        type="button"
+        id="visitorRadarToggleBtn"
+        onclick="focusTurkeyVisitorRadar()"
+        title="Tüm Müşteri Aramalarını Türkiye Haritasında Göster"
+        class="hidden cursor-pointer items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white shadow-lg shadow-amber-900/20 px-3 py-2 rounded-xl text-xs font-bold transition active:scale-95"
+      >
+        <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+        <span>Müşteri Aramaları (<span id="visitorSearchCountBadge">0</span>)</span>
+      </button>
+    </div>
+
+    <!-- Sağ Üst Açılır Türkiye Müşteri Radar Özeti Kartı -->
+    <div id="floatingRadarPanel" class="hidden pointer-events-auto w-72 sm:w-80 bg-white/95 backdrop-blur-md border border-amber-200 rounded-2xl shadow-2xl p-3 flex-col gap-2">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+          <span class="text-xs font-extrabold text-navy-900">Türkiye Müşteri Arama Radarı</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="loadVisitorSearchLogs(true)" class="text-[10px] font-bold text-emerald-700 hover:underline">Yenile</button>
+          <button type="button" onclick="closeFloatingRadarPanel()" class="text-slate-400 hover:text-slate-700 p-0.5" title="Kapat">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="floatingRadarList" class="flex flex-col gap-1.5 max-h-60 overflow-y-auto thin-scroll text-[11px]"></div>
+      <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px]">
+        <button type="button" onclick="fitAllTurkeyBounds()" class="font-bold text-navy-900 hover:underline">Türkiye Geneline Odakla</button>
+        <button type="button" onclick="clearVisitorSearchLogs()" class="font-semibold text-rose-600 hover:underline">Geçmişi Temizle</button>
+      </div>
+    </div>
   </div>
 
   <!-- Sol Üst Yüzen Kompakt Kontrol Paneli -->
@@ -135,9 +158,8 @@
     <div id="mainControlCard" class="pointer-events-auto bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-2xl shadow-slate-900/15 p-3.5 sm:p-4 max-h-[88vh] overflow-y-auto thin-scroll">
 
       <!-- Üst Başlık Satırı (EMAK Logosu + Başlık) -->
-      <div class="flex items-center justify-between gap-2 mb-2.5">
+      <div class="flex items-center justify-between gap-2 mb-3">
         <div class="flex items-center gap-2.5 min-w-0">
-          <!-- EMAK Kurumsal Logo -->
           <div class="w-10 h-10 rounded-lg overflow-hidden shadow-sm border border-slate-200/90 bg-white shrink-0 relative" title="Emak Yapı">
             <img
               id="headerBrandLogoImg"
@@ -180,8 +202,8 @@
 
       <!-- Küçültülebilir Gövde -->
       <div id="mobileCardBody">
-        <!-- Belirginleştirilmiş Güzergah Giriş Kutuları -->
-        <div class="relative flex items-center gap-2 bg-slate-100/90 p-2 rounded-2xl border border-slate-200/90 shadow-inner">
+        <!-- Belirgin Şehir & Güzergah Arama Kutuları -->
+        <div class="relative flex items-center gap-1.5 bg-slate-100/90 p-2 rounded-2xl border border-slate-200/80">
           <div class="flex-1 flex flex-col gap-2">
             <!-- Başlangıç Input -->
             <div class="relative">
@@ -190,14 +212,14 @@
                 id="startInput"
                 type="text"
                 autocomplete="off"
-                placeholder="Başlangıç noktası (Şehir, ilçe, firma...)"
-                class="w-full pl-9 pr-14 py-2.5 text-xs sm:text-[13px] font-bold bg-white border-2 border-slate-300/90 rounded-xl text-navy-900 placeholder-slate-400 shadow-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition"
+                placeholder="Başlangıç noktası ara..."
+                class="w-full pl-9 pr-14 py-2.5 text-xs font-bold bg-white border-2 border-slate-300 rounded-xl text-navy-900 placeholder-slate-400 shadow-xs focus:outline-none focus:border-emerald-600 focus:ring-3 focus:ring-emerald-500/15 transition"
               />
               <button
                 type="button"
                 onclick="clearInput('start')"
                 title="Temizle"
-                class="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 p-1 transition"
+                class="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"
               >
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
               </button>
@@ -207,9 +229,9 @@
                 title="Haritadan Başlangıç Seç"
                 class="absolute right-1.5 top-1/2 -translate-y-1/2 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 p-1.5 rounded-lg transition"
               >
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
               </button>
-              <div id="startSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border-2 border-slate-300 rounded-xl shadow-2xl z-40 max-h-48 overflow-y-auto divide-y divide-slate-100"></div>
+              <div id="startSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-40 max-h-48 overflow-y-auto divide-y divide-slate-100"></div>
             </div>
 
             <!-- Bitiş Input -->
@@ -219,14 +241,14 @@
                 id="endInput"
                 type="text"
                 autocomplete="off"
-                placeholder="Varış noktası (Şehir, şantiye, firma...)"
-                class="w-full pl-9 pr-20 py-2.5 text-xs sm:text-[13px] font-bold bg-white border-2 border-slate-300/90 rounded-xl text-navy-900 placeholder-slate-400 shadow-xs focus:outline-none focus:border-navy-900 focus:ring-2 focus:ring-navy-900/15 transition"
+                placeholder="Varış şehri veya şantiye ara..."
+                class="w-full pl-9 pr-20 py-2.5 text-xs font-bold bg-white border-2 border-slate-300 rounded-xl text-navy-900 placeholder-slate-400 shadow-xs focus:outline-none focus:border-navy-900 focus:ring-3 focus:ring-navy-900/15 transition"
               />
               <button
                 type="button"
                 onclick="clearInput('end')"
                 title="Temizle"
-                class="absolute right-14 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600 p-1 transition"
+                class="absolute right-14 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"
               >
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
               </button>
@@ -234,7 +256,7 @@
                 type="button"
                 onclick="detectVisitorLocation(true)"
                 title="Konumumu Varış Noktası Yap"
-                class="absolute right-8 top-1/2 -translate-y-1/2 text-blue-700 bg-blue-50 hover:bg-blue-100 p-1.5 rounded-lg transition"
+                class="absolute right-8 top-1/2 -translate-y-1/2 text-sky-700 bg-sky-50 hover:bg-sky-100 p-1.5 rounded-lg transition"
               >
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                   <circle cx="12" cy="12" r="3" />
@@ -247,9 +269,9 @@
                 title="Haritadan Varış Seç"
                 class="absolute right-1.5 top-1/2 -translate-y-1/2 text-navy-900 bg-slate-100 hover:bg-slate-200 p-1.5 rounded-lg transition"
               >
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
               </button>
-              <div id="endSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border-2 border-slate-300 rounded-xl shadow-2xl z-40 max-h-48 overflow-y-auto divide-y divide-slate-100"></div>
+              <div id="endSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-40 max-h-48 overflow-y-auto divide-y divide-slate-100"></div>
             </div>
           </div>
 
@@ -258,15 +280,15 @@
             type="button"
             onclick="swapLocations()"
             title="Başlangıç ve Varışı Değiştir"
-            class="p-2 rounded-xl bg-white hover:bg-navy-900 text-navy-900 hover:text-white border border-slate-300 shadow-xs transition active:scale-95 shrink-0"
+            class="p-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 hover:text-navy-900 shadow-xs transition active:scale-95 shrink-0"
           >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
             </svg>
           </button>
         </div>
 
-        <!-- Kompakt Özet Kutucuğu: Mesafe, Toplam Tutar ve Ton Birim Fiyatı -->
+        <!-- Kompakt Özet Kutucuğu -->
         <div class="mt-2.5 bg-navy-900 text-white rounded-xl p-3 shadow-md flex items-center justify-between gap-2">
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 text-[10px] text-slate-300">
@@ -311,16 +333,15 @@
         <!-- Dikkat Çekici Açılır Detay & Alternatif Rotalar Butonu -->
         <button
           type="button"
-          id="detailsDrawerBtn"
           onclick="toggleDetailsDrawer()"
-          class="mt-2.5 w-full px-3 py-2 rounded-xl bg-gradient-to-r from-slate-100 via-white to-emerald-50/90 hover:from-emerald-50 hover:to-emerald-100/90 border-2 border-slate-300 hover:border-emerald-500 text-navy-900 shadow-xs flex items-center justify-between text-xs font-bold transition active:scale-[0.99]"
+          class="mt-2.5 w-full px-3 py-2 rounded-xl bg-gradient-to-r from-slate-100 to-emerald-50/70 hover:from-emerald-50 hover:to-emerald-100/70 border border-slate-300/90 hover:border-emerald-400 text-navy-900 shadow-xs flex items-center justify-between text-xs font-bold transition active:scale-[0.99]"
         >
-          <span class="flex items-center gap-1.5 min-w-0">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-            <span class="truncate">Maliyet & Rota Detayı</span>
-            <span id="drawerRouteBadge" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-navy-900 text-white shrink-0">1 rota</span>
+          <span class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Maliyet & Rota Detayı</span>
+            <span id="drawerRouteBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-navy-900 text-white">1 rota</span>
           </span>
-          <span class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-navy-900 text-white text-[11px] font-bold shadow-xs shrink-0">
+          <span class="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-navy-900 text-white text-[11px] font-bold shadow-xs">
             <span id="drawerToggleLabel">Genişlet</span>
             <svg id="drawerChevron" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
@@ -329,7 +350,23 @@
         </button>
 
         <!-- Genişletilebilir Detay Çekmecesi -->
-        <div id="detailsDrawer" class="hidden mt-2 pt-2.5 border-t border-slate-200/80 flex flex-col gap-2.5">
+        <div id="detailsDrawer" class="hidden mt-2.5 pt-2.5 border-t border-slate-200/80 flex flex-col gap-2.5">
+          <!-- Yönetici Modu: Son Müşteri Arama Konumları -->
+          <div id="adminVisitorLogsDrawer" class="hidden bg-amber-50/90 border border-amber-200 rounded-xl p-2.5 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                <span>Son Müşteri Arama Konumları</span>
+              </span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="loadVisitorSearchLogs(true)" class="text-[10px] font-bold text-amber-800 hover:underline">Yenile</button>
+                <span class="text-amber-300">|</span>
+                <button type="button" onclick="clearVisitorSearchLogs()" class="text-[10px] font-semibold text-rose-600 hover:underline">Temizle</button>
+              </div>
+            </div>
+            <div id="visitorLogsList" class="flex flex-col gap-1 max-h-32 overflow-y-auto thin-scroll text-[11px]"></div>
+          </div>
+
           <!-- Alternatif Rotalar Seçim Listesi -->
           <div id="routeAlternativesWrap" class="hidden">
             <div class="flex items-center justify-between mb-1">
@@ -359,21 +396,6 @@
               </span>
               <span id="liveFuelDateText" class="font-medium text-slate-300"></span>
             </div>
-          </div>
-
-          <!-- Sadece Yönetici Girişinde Görünen: Canlı Müşteri Arama Kayıtları -->
-          <div id="adminVisitorLogsDrawer" class="hidden bg-amber-50/90 border border-amber-200 rounded-xl p-2.5 flex flex-col gap-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-                <span>Son Müşteri Arama Konumları</span>
-              </span>
-              <div class="flex items-center gap-1.5">
-                <button type="button" onclick="loadVisitorSearchLogs(true)" class="text-[10px] font-bold text-amber-800 hover:underline">Yenile</button>
-                <button type="button" onclick="clearVisitorSearchLogs()" class="text-[10px] font-semibold text-rose-600 hover:underline">Temizle</button>
-              </div>
-            </div>
-            <div id="visitorLogsList" class="flex flex-col gap-1 max-h-32 overflow-y-auto thin-scroll text-[11px]"></div>
           </div>
         </div>
       </div>
@@ -548,19 +570,16 @@
 
         <!-- 2. Merkezi Google E-Tablo & Google Maps API -->
         <div class="pt-3 border-t border-slate-100 flex flex-col gap-3">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Merkezi Veri, Ziyaretçi Kaydı & Google Maps</h3>
-          
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Merkezi Veri & Google Maps</h3>
           <div>
-            <label for="adminSheetUrl" class="block text-xs font-bold text-slate-700 mb-1">Google E-Tablo Web App URL (Ziyaretçi Arama Kaydı İçin)</label>
+            <label for="adminSheetUrl" class="block text-xs font-bold text-slate-700 mb-1">Google E-Tablo Web App URL (Opsiyonel)</label>
             <input
               id="adminSheetUrl"
               type="text"
               placeholder="https://script.google.com/macros/s/.../exec"
               class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-navy-900"
             />
-            <span class="text-[10px] text-slate-400 block mt-1">Girildiğinde tüm ziyaretçilerin arama yaptığı konumlar ve sorguladıkları rotalar otomatik kaydedilir ve haritada görünür.</span>
           </div>
-
           <div>
             <label for="adminGoogleApiKey" class="block text-xs font-bold text-slate-700 mb-1">Google Maps API Anahtarı</label>
             <input
@@ -596,7 +615,6 @@
                 Sıfırla
               </button>
             </div>
-            <span class="text-[10px] text-slate-400 block mt-1">Harici olarak GitHub klasörüne <strong>logo.png</strong>, <strong>logo.jpg</strong> veya <strong>logo.jpeg</strong> koyarak da kullanabilirsiniz.</span>
           </div>
 
           <div>
@@ -811,7 +829,7 @@
 
     async function recordVisitorRouteSearch(km, totalPrice) {
       const isAdminParam = new URLSearchParams(window.location.search).get('yonetici') === '1' || new URLSearchParams(window.location.search).get('admin') === '1';
-      if (isAdminParam || km <= 0) return;
+      if (isAdminParam || km < 15) return;
 
       const locPoint = visitorDetectedPoint || {
         name: endPoint.name,
@@ -872,6 +890,7 @@
       if (badge) badge.textContent = visitorLogs.length;
 
       renderVisitorLogsDrawer();
+      renderFloatingRadarList();
       renderVisitorMarkersOnMap();
       if (showFeedback) showToast(`${visitorLogs.length} ziyaretçi araması güncellendi.`);
     }
@@ -882,64 +901,123 @@
       const badge = document.getElementById('visitorSearchCountBadge');
       if (badge) badge.textContent = '0';
       renderVisitorLogsDrawer();
+      renderFloatingRadarList();
       renderVisitorMarkersOnMap();
       showToast('Yerel ziyaretçi arama geçmişi temizlendi.');
     }
 
     function toggleVisitorRadarLayer() {
       showVisitorMarkersOnMap = !showVisitorMarkersOnMap;
-      const btn = document.getElementById('visitorRadarToggleBtn');
-      if (btn) {
-        btn.className = showVisitorMarkersOnMap
-          ? 'flex cursor-pointer items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white shadow-lg shadow-amber-900/20 px-3 py-2 rounded-xl text-xs font-bold transition active:scale-95'
-          : 'flex cursor-pointer items-center gap-1.5 bg-white/95 hover:bg-white text-slate-600 border border-slate-300 shadow-lg px-3 py-2 rounded-xl text-xs font-bold transition active:scale-95';
-      }
       renderVisitorMarkersOnMap();
-      showToast(showVisitorMarkersOnMap ? 'Müşteri arama pinleri haritada açıldı.' : 'Müşteri arama pinleri gizlendi.');
+      showToast(showVisitorMarkersOnMap ? 'Müşteri arama konumları haritada açıldı.' : 'Müşteri arama konumları gizlendi.');
+    }
+
+    function focusTurkeyVisitorRadar() {
+      const panel = document.getElementById('floatingRadarPanel');
+      if (panel) {
+        panel.classList.remove('hidden');
+        panel.classList.add('flex');
+      }
+      showVisitorMarkersOnMap = true;
+      renderVisitorMarkersOnMap();
+      fitAllTurkeyBounds();
+    }
+
+    function closeFloatingRadarPanel() {
+      const panel = document.getElementById('floatingRadarPanel');
+      if (panel) {
+        panel.classList.add('hidden');
+        panel.classList.remove('flex');
+      }
+    }
+
+    function fitAllTurkeyBounds() {
+      const turkeyBounds = {
+        south: 35.8,
+        west: 25.6,
+        north: 42.1,
+        east: 44.8
+      };
+      if (mapEngine === 'google' && gMap) {
+        gMap.fitBounds(turkeyBounds, { top: 40, right: 40, bottom: 40, left: 390 });
+      } else if (leafletMap) {
+        leafletMap.fitBounds(
+          [
+            [turkeyBounds.south, turkeyBounds.west],
+            [turkeyBounds.north, turkeyBounds.east]
+          ],
+          { paddingTopLeft: [390, 40], paddingBottomRight: [40, 40] }
+        );
+      }
     }
 
     function renderVisitorLogsDrawer() {
-      const drawer = document.getElementById('adminVisitorLogsDrawer');
       const list = document.getElementById('visitorLogsList');
-      if (!drawer || !list) return;
-
-      const isAdminParam = new URLSearchParams(window.location.search).get('yonetici') === '1' || new URLSearchParams(window.location.search).get('admin') === '1';
-      if (!isAdminParam) {
-        drawer.classList.add('hidden');
-        return;
-      }
-
-      drawer.classList.remove('hidden');
-      if (visitorLogs.length === 0) {
-        list.innerHTML = '<div class="text-[10px] text-amber-800/80 py-1">Henüz kaydedilmiş ziyaretçi araması bulunmuyor.</div>';
-        return;
-      }
-
+      if (!list) return;
       list.innerHTML = '';
+
+      if (visitorLogs.length === 0) {
+        list.innerHTML = '<div class="text-[10px] text-amber-800/70 py-1">Henüz müşteri araması kaydedilmedi.</div>';
+        return;
+      }
+
       visitorLogs.slice(0, 15).forEach((item) => {
-        const row = document.createElement('button');
-        row.type = 'button';
-        row.onclick = () => {
-          if (mapEngine === 'google' && gMap && item.lat && item.lng) {
-            gMap.panTo({ lat: Number(item.lat), lng: Number(item.lng) });
-            gMap.setZoom(10);
-          } else if (leafletMap && item.lat && item.lng) {
-            leafletMap.setView([Number(item.lat), Number(item.lng)], 10);
-          }
-        };
-        row.className = 'w-full text-left bg-white/90 hover:bg-white border border-amber-200/80 rounded-lg px-2 py-1.5 flex items-center justify-between gap-2 transition';
-        row.innerHTML = `
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left px-2 py-1.5 rounded-lg bg-white hover:bg-amber-100/70 border border-amber-200/70 flex items-center justify-between gap-2 transition';
+        btn.innerHTML = `
           <div class="min-w-0">
             <div class="font-bold text-navy-900 truncate">${item.visitorCity || 'Bilinmeyen Konum'}</div>
-            <div class="text-[10px] text-slate-500 truncate">${item.routeLabel || ''} (${item.km || 0} km)</div>
+            <div class="text-[10px] text-slate-500 truncate">${item.routeLabel || ''}</div>
           </div>
           <div class="text-right shrink-0">
-            <div class="font-extrabold text-amber-700">${Number(item.totalPrice || 0).toLocaleString('tr-TR')} ₺</div>
+            <div class="font-bold text-amber-700">${item.km || 0} km</div>
             <div class="text-[9px] text-slate-400">${item.timestamp || ''}</div>
           </div>
         `;
-        list.appendChild(row);
+        btn.onclick = () => focusOnVisitorLocation(item);
+        list.appendChild(btn);
       });
+    }
+
+    function renderFloatingRadarList() {
+      const list = document.getElementById('floatingRadarList');
+      if (!list) return;
+      list.innerHTML = '';
+
+      if (visitorLogs.length === 0) {
+        list.innerHTML = '<div class="text-[11px] text-slate-500 py-2 text-center">Henüz kayıtlı müşteri araması bulunmuyor.</div>';
+        return;
+      }
+
+      visitorLogs.slice(0, 20).forEach((item) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-amber-50 border border-slate-200/80 hover:border-amber-300 flex items-center justify-between gap-2 transition';
+        btn.innerHTML = `
+          <div class="min-w-0">
+            <div class="font-bold text-navy-900 truncate">${item.visitorCity || 'Bilinmeyen Konum'}</div>
+            <div class="text-[10px] text-slate-500 truncate">${item.routeLabel || ''}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-extrabold text-amber-600">${Number(item.totalPrice || 0).toLocaleString('tr-TR')} ₺</div>
+            <div class="text-[9px] text-slate-400">${item.km || 0} km • ${item.timestamp || ''}</div>
+          </div>
+        `;
+        btn.onclick = () => focusOnVisitorLocation(item);
+        list.appendChild(btn);
+      });
+    }
+
+    function focusOnVisitorLocation(item) {
+      if (!item || isNaN(item.lat) || isNaN(item.lng)) return;
+      if (mapEngine === 'google' && gMap) {
+        gMap.panTo({ lat: item.lat, lng: item.lng });
+        gMap.setZoom(11);
+      } else if (leafletMap) {
+        leafletMap.setView([item.lat, item.lng], 11);
+      }
+      showToast(`${item.visitorCity}: ${item.routeLabel}`);
     }
 
     function renderVisitorMarkersOnMap() {
@@ -951,102 +1029,91 @@
       leafletVisitorMarkers = [];
 
       const isAdminParam = new URLSearchParams(window.location.search).get('yonetici') === '1' || new URLSearchParams(window.location.search).get('admin') === '1';
-      if (!isAdminParam || !showVisitorMarkersOnMap || visitorLogs.length === 0) return;
+      if (!isAdminParam || !showVisitorMarkersOnMap) return;
 
-      visitorLogs.slice(0, 25).forEach((item) => {
-        if (!item.lat || !item.lng) return;
-        const pos = { lat: Number(item.lat), lng: Number(item.lng) };
-        const titleText = `Müşteri Talebi: ${item.visitorCity} | ${item.routeLabel} (${Number(item.totalPrice || 0).toLocaleString('tr-TR')} ₺)`;
+      visitorLogs.forEach((item) => {
+        if (isNaN(item.lat) || isNaN(item.lng) || !item.lat || !item.lng) return;
 
         if (mapEngine === 'google' && gMap) {
           const marker = new google.maps.Marker({
-            position: pos,
+            position: { lat: item.lat, lng: item.lng },
             map: gMap,
-            title: titleText,
+            title: `${item.visitorCity} | ${item.routeLabel} (${item.km} km)`,
             icon: {
               path: google.maps.SymbolPath.CIRCLE,
-              scale: 9,
+              scale: 8,
               fillColor: '#F59E0B',
               fillOpacity: 0.95,
               strokeColor: '#FFFFFF',
-              strokeWeight: 2.5
+              strokeWeight: 2
             }
           });
-          marker.addListener('click', () => showToast(titleText));
+          marker.addListener('click', () => {
+            showToast(`Müşteri (${item.visitorCity}): ${item.routeLabel} • ${Number(item.totalPrice || 0).toLocaleString('tr-TR')} ₺`);
+          });
           gVisitorMarkers.push(marker);
         } else if (leafletMap) {
           const icon = L.divIcon({
             className: '',
-            html: '<div style="width:20px;height:20px;border-radius:9999px;background:#F59E0B;border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800;">M</div>',
-            iconSize: [20, 20],
-            iconAnchor: [10, 10]
+            html: '<div style="width:16px;height:16px;border-radius:9999px;background:#F59E0B;border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.35);"></div>',
+            iconSize: [16, 16],
+            iconAnchor: [8, 8]
           });
-          const marker = L.marker([pos.lat, pos.lng], { icon, title: titleText }).addTo(leafletMap);
-          marker.bindPopup(`<strong>Müşteri Araması</strong><br>${item.visitorCity}<br>${item.routeLabel}<br><strong>${Number(item.totalPrice || 0).toLocaleString('tr-TR')} ₺ + KDV</strong>`);
+          const marker = L.marker([item.lat, item.lng], { icon })
+            .addTo(leafletMap)
+            .bindPopup(`<strong>${item.visitorCity}</strong><br/>${item.routeLabel}<br/>${item.km} km • ${Number(item.totalPrice || 0).toLocaleString('tr-TR')} ₺`);
           leafletVisitorMarkers.push(marker);
         }
       });
     }
 
     async function detectVisitorLocation(manualClick = false) {
-      if (manualClick) {
-        showToast('Konumunuz algılanıyor...');
-      }
+      if (manualClick) showToast('Konumunuz algılanıyor...');
 
-      const applyDetectedEnd = async (lat, lng, fallbackLabel = '', isExactGps = false) => {
-        const resolvedName = fallbackLabel || (await reverseGeocodeName(lat, lng));
-        visitorDetectedPoint = { name: resolvedName, lat, lng };
-
-        if (!manualClick && userManuallyChangedEnd) return;
-
-        if (!manualClick && !isExactGps) {
-          const distFromStart = estimateRoadDistanceKm(startPoint.lat, startPoint.lng, lat, lng);
-          if (distFromStart < 20) return;
-        }
-
-        setLocation('end', {
-          name: `${resolvedName} (Konumunuz)`,
-          lat,
-          lng
-        }, true);
-
-        if (manualClick) {
-          showToast(`Varış noktası konumunuza ayarlandı: ${resolvedName}`);
+      const applyDetectedPoint = async (lat, lng, fallbackName = '') => {
+        const label = fallbackName || (await reverseGeocodeName(lat, lng));
+        visitorDetectedPoint = { name: label, lat, lng };
+        if (manualClick || !userManuallyChangedEnd) {
+          setLocation('end', visitorDetectedPoint);
+          if (manualClick) showToast(`Varış noktası konumunuz olarak ayarlandı: ${label}`);
         }
       };
 
       if ('geolocation' in navigator) {
         navigator.geolocation.getCurrentPosition(
           async (pos) => {
-            await applyDetectedEnd(pos.coords.latitude, pos.coords.longitude, '', true);
+            await applyDetectedPoint(pos.coords.latitude, pos.coords.longitude);
           },
           async () => {
-            // 2. İzin verilmezse sessiz IP şehir tespitine geç
-            await fallbackIpLocation(applyDetectedEnd, manualClick);
+            if (manualClick) {
+              showToast('Tarayıcı konum izni verilmedi, IP tahmini deneniyor...');
+            }
+            await detectVisitorLocationByIp(manualClick);
           },
-          { enableHighAccuracy: true, timeout: 7000, maximumAge: 60000 }
+          { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
         );
       } else {
-        await fallbackIpLocation(applyDetectedEnd, manualClick);
+        await detectVisitorLocationByIp(manualClick);
       }
     }
 
-    async function fallbackIpLocation(applyCallback, manualClick) {
+    async function detectVisitorLocationByIp(manualClick = false) {
       try {
         const res = await fetch('https://ipapi.co/json/');
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.country_code === 'TR' && data.latitude && data.longitude) {
-            const cityLabel = data.city || data.region || 'Konumunuz';
-            await applyCallback(Number(data.latitude), Number(data.longitude), cityLabel, false);
-            return;
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.latitude && data.longitude) {
+          const city = data.city || '';
+          const region = data.region || '';
+          const label = city && region && city !== region ? `${city}, ${region}` : (city || region || 'Türkiye');
+          visitorDetectedPoint = { name: label, lat: Number(data.latitude), lng: Number(data.longitude) };
+
+          const isAnkara = label.toLocaleLowerCase('tr-TR').includes('ankara');
+          if ((manualClick || (!userManuallyChangedEnd && !isAnkara))) {
+            setLocation('end', visitorDetectedPoint);
           }
         }
       } catch (e) {}
-
-      if (manualClick) {
-        showToast('Konum izni alınamadı; tarayıcı ayarlarından konum izni verebilirsiniz.');
-      }
     }
 
     // =========================================================================
@@ -1123,9 +1190,10 @@
       }
 
       await calculateRoute();
-      detectVisitorLocation(false);
       await syncFromCentralSheet();
+      await loadVisitorSearchLogs(false);
       fetchLiveFuelPrice(false);
+      detectVisitorLocation(false);
     }
 
     function checkAdminUrlVisibility() {
@@ -1133,14 +1201,20 @@
       const isAdminParam = params.get('yonetici') === '1' || params.get('admin') === '1';
       const wrap = document.getElementById('adminTriggerWrap');
       const radarBtn = document.getElementById('visitorRadarToggleBtn');
-      if (wrap && isAdminParam) {
-        wrap.classList.remove('hidden');
-        wrap.classList.add('flex');
+      const logsDrawer = document.getElementById('adminVisitorLogsDrawer');
+
+      if (isAdminParam) {
+        if (wrap) {
+          wrap.classList.remove('hidden');
+          wrap.classList.add('flex');
+        }
         if (radarBtn) {
           radarBtn.classList.remove('hidden');
           radarBtn.classList.add('flex');
         }
-        loadVisitorSearchLogs(false);
+        if (logsDrawer) {
+          logsDrawer.classList.remove('hidden');
+        }
       }
     }
 
@@ -1178,7 +1252,7 @@
     }
 
     // =========================================================================
-    // 4. HARİTA MOTORLARI (LEAFLET & GOOGLE MAPS)
+    // 4. HARİTA MOTORLARI (CARTO VOYAGER YEDEK & GOOGLE MAPS)
     // =========================================================================
     function initLeafletMap() {
       if (typeof L === 'undefined') return;
@@ -1340,15 +1414,15 @@
           }
         });
 
-        calculateRoute();
         renderVisitorMarkersOnMap();
+        calculateRoute();
       } catch (err) {
         console.error('Google Map init error:', err);
       }
     };
 
     // =========================================================================
-    // 5. KONUM ARAMA (PLACES API NEW + NOMINATIM), SEÇİM VE TERS GEOCODING
+    // 5. KONUM ARAMA, SEÇİM VE TERS GEOCODING
     // =========================================================================
     function setupSearchInputs() {
       let debounceTimer = null;
@@ -1359,7 +1433,6 @@
         if (!input || !box) return;
 
         input.addEventListener('input', () => {
-          if (type === 'end') userManuallyChangedEnd = true;
           const q = input.value.trim();
           clearTimeout(debounceTimer);
           if (q.length < 2) {
@@ -1482,7 +1555,7 @@
         } catch (e) {}
       }
 
-      const merged = [...localMatches, ...googleMatches, ...remoteMatches].slice(0, 6);
+      const merged = [...googleMatches, ...localMatches, ...remoteMatches].slice(0, 6);
       if (merged.length === 0) {
         box.classList.add('hidden');
         return;
@@ -1554,7 +1627,6 @@
     }
 
     function clearInput(type) {
-      if (type === 'end') userManuallyChangedEnd = true;
       const input = document.getElementById(`${type}Input`);
       if (!input) return;
       input.value = '';
@@ -1622,32 +1694,6 @@
           }
         }
       } catch (e) {}
-
-      if (!detectedPrice) {
-        try {
-          const target = encodeURIComponent('https://guncelakaryakitfiyatlari.com/ankara-akaryakit-fiyatlari/');
-          const res = await fetch(`https://api.allorigins.win/get?url=${target}`);
-          if (res.ok) {
-            const json = await res.json();
-            if (json && json.contents) {
-              const doc = new DOMParser().parseFromString(json.contents, 'text/html');
-              const rows = Array.from(doc.querySelectorAll('tr'));
-              for (const row of rows) {
-                const cells = Array.from(row.querySelectorAll('td')).map(td => td.textContent.trim());
-                if (cells.length >= 3) {
-                  const vals = cells
-                    .map(c => parseFloat(c.replace(',', '.').replace(/[^\d.]/g, '')))
-                    .filter(n => !isNaN(n) && n >= 35 && n <= 150);
-                  if (vals.length >= 2) {
-                    detectedPrice = vals[1];
-                    break;
-                  }
-                }
-              }
-            }
-          }
-        } catch (e) {}
-      }
 
       if (btnEl) btnEl.textContent = 'Pompadan Çek';
 
@@ -1859,6 +1905,7 @@
 
       calculatePrice();
       renderRouteAlternatives();
+      loadVisitorSearchLogs(false);
       showToast('Kümülatif baremler ve KGM geçiş tarifeleri kaydedildi.');
     }
 
@@ -1874,7 +1921,7 @@
       document.getElementById('tollCanakkale').value = appSettings.tolls.canakkaleBridgeGross;
       document.getElementById('tollPerKmOtoyol').value = appSettings.tolls.otoyolPerKmGross;
       document.getElementById('adminSheetUrl').value = '';
-      document.getElementById('adminGoogleApiKey').value = DEFAULT_SETTINGS.googleApiKey;
+      document.getElementById('adminGoogleApiKey').value = '';
       clearCustomLogo();
       calculatePrice();
       renderRouteAlternatives();
