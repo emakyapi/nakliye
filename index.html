@@ -118,6 +118,16 @@
       </svg>
       <span>Yönetici</span>
     </button>
+    <button
+      type="button"
+      id="visitorRadarToggleBtn"
+      onclick="toggleVisitorRadarLayer()"
+      title="Ziyaretçi Arama Konumlarını Haritada Göster / Gizle"
+      class="hidden cursor-pointer items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white shadow-lg shadow-amber-900/20 px-3 py-2 rounded-xl text-xs font-bold transition active:scale-95"
+    >
+      <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+      <span>Müşteri Aramaları (<span id="visitorSearchCountBadge">0</span>)</span>
+    </button>
   </div>
 
   <!-- Sol Üst Yüzen Kompakt Kontrol Paneli -->
@@ -350,6 +360,21 @@
               <span id="liveFuelDateText" class="font-medium text-slate-300"></span>
             </div>
           </div>
+
+          <!-- Sadece Yönetici Girişinde Görünen: Canlı Müşteri Arama Kayıtları -->
+          <div id="adminVisitorLogsDrawer" class="hidden bg-amber-50/90 border border-amber-200 rounded-xl p-2.5 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                <span>Son Müşteri Arama Konumları</span>
+              </span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="loadVisitorSearchLogs(true)" class="text-[10px] font-bold text-amber-800 hover:underline">Yenile</button>
+                <button type="button" onclick="clearVisitorSearchLogs()" class="text-[10px] font-semibold text-rose-600 hover:underline">Temizle</button>
+              </div>
+            </div>
+            <div id="visitorLogsList" class="flex flex-col gap-1 max-h-32 overflow-y-auto thin-scroll text-[11px]"></div>
+          </div>
         </div>
       </div>
 
@@ -523,16 +548,17 @@
 
         <!-- 2. Merkezi Google E-Tablo & Google Maps API -->
         <div class="pt-3 border-t border-slate-100 flex flex-col gap-3">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Merkezi Veri & Google Maps</h3>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Merkezi Veri, Ziyaretçi Kaydı & Google Maps</h3>
           
           <div>
-            <label for="adminSheetUrl" class="block text-xs font-bold text-slate-700 mb-1">Google E-Tablo Web App URL (Opsiyonel)</label>
+            <label for="adminSheetUrl" class="block text-xs font-bold text-slate-700 mb-1">Google E-Tablo Web App URL (Ziyaretçi Arama Kaydı İçin)</label>
             <input
               id="adminSheetUrl"
               type="text"
               placeholder="https://script.google.com/macros/s/.../exec"
               class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-navy-900"
             />
+            <span class="text-[10px] text-slate-400 block mt-1">Girildiğinde tüm ziyaretçilerin arama yaptığı konumlar ve sorguladıkları rotalar otomatik kaydedilir ve haritada görünür.</span>
           </div>
 
           <div>
@@ -624,6 +650,7 @@
     // 1. VARSAYILAN AYARLAR (KÜMÜLATİF BAREM DİLİMLERİ & KGM 4. SINIF TARİFELERİ)
     // =========================================================================
     const STORAGE_KEY = 'emakyapi_nakliye_settings_v6_cumulative';
+    const VISITOR_LOGS_KEY = 'emakyapi_nakliye_visitor_logs_v1';
     const AUTH_SESSION_KEY = 'emakyapi_nakliye_admin_auth';
 
     const YSS_BRIDGE_CENTER = { lat: 41.2036, lng: 29.1105 };
@@ -670,6 +697,12 @@
     let selectedRouteIndex = 0;
     let tempBarems = [];
     let userManuallyChangedEnd = false;
+    let visitorDetectedPoint = null;
+    let visitorLogs = [];
+    let showVisitorMarkersOnMap = true;
+    let gVisitorMarkers = [];
+    let leafletVisitorMarkers = [];
+    let lastLoggedSignature = '';
 
     const TR_CITIES = [
       { name: 'EMAK YAPI (Ostim OSB, 1569. Sk. No: 31-33, Ankara)', lat: 39.95618885183735, lng: 32.75298725137063 },
@@ -759,19 +792,213 @@
     }
 
     // =========================================================================
-    // 2. ZİYARETÇİ KONUMUNU OTOMATİK BİTİŞ NOKTASI YAPMA
+    // 2. ZİYARETÇİ KONUMUNU OTOMATİK BİTİŞ NOKTASI YAPMA & YÖNETİCİ RADARI
     // =========================================================================
+    function getLocalVisitorLogs() {
+      try {
+        const raw = localStorage.getItem(VISITOR_LOGS_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveLocalVisitorLogs(logs) {
+      try {
+        localStorage.setItem(VISITOR_LOGS_KEY, JSON.stringify(logs.slice(0, 50)));
+      } catch (e) {}
+    }
+
+    async function recordVisitorRouteSearch(km, totalPrice) {
+      const isAdminParam = new URLSearchParams(window.location.search).get('yonetici') === '1' || new URLSearchParams(window.location.search).get('admin') === '1';
+      if (isAdminParam || km <= 0) return;
+
+      const locPoint = visitorDetectedPoint || {
+        name: endPoint.name,
+        lat: endPoint.lat,
+        lng: endPoint.lng
+      };
+
+      const signature = `${locPoint.name}|${startPoint.name}->${endPoint.name}|${km}`;
+      if (signature === lastLoggedSignature) return;
+      lastLoggedSignature = signature;
+
+      const entry = {
+        id: Date.now(),
+        timestamp: new Date().toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+        visitorCity: locPoint.name,
+        lat: Number(locPoint.lat),
+        lng: Number(locPoint.lng),
+        routeLabel: `${startPoint.name} → ${endPoint.name}`,
+        km,
+        totalPrice
+      };
+
+      const existing = getLocalVisitorLogs();
+      existing.unshift(entry);
+      saveLocalVisitorLogs(existing);
+
+      if (appSettings.sheetApiUrl && appSettings.sheetApiUrl.trim().startsWith('http')) {
+        try {
+          await fetch(appSettings.sheetApiUrl.trim(), {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'logSearch', ...entry })
+          });
+        } catch (e) {}
+      }
+    }
+
+    async function loadVisitorSearchLogs(showFeedback = false) {
+      let combined = getLocalVisitorLogs();
+
+      if (appSettings.sheetApiUrl && appSettings.sheetApiUrl.trim().startsWith('http')) {
+        try {
+          const sep = appSettings.sheetApiUrl.includes('?') ? '&' : '?';
+          const res = await fetch(`${appSettings.sheetApiUrl.trim()}${sep}action=getLogs`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && Array.isArray(data.logs)) {
+              combined = data.logs;
+              saveLocalVisitorLogs(combined);
+            }
+          }
+        } catch (e) {}
+      }
+
+      visitorLogs = combined;
+      const badge = document.getElementById('visitorSearchCountBadge');
+      if (badge) badge.textContent = visitorLogs.length;
+
+      renderVisitorLogsDrawer();
+      renderVisitorMarkersOnMap();
+      if (showFeedback) showToast(`${visitorLogs.length} ziyaretçi araması güncellendi.`);
+    }
+
+    function clearVisitorSearchLogs() {
+      visitorLogs = [];
+      saveLocalVisitorLogs([]);
+      const badge = document.getElementById('visitorSearchCountBadge');
+      if (badge) badge.textContent = '0';
+      renderVisitorLogsDrawer();
+      renderVisitorMarkersOnMap();
+      showToast('Yerel ziyaretçi arama geçmişi temizlendi.');
+    }
+
+    function toggleVisitorRadarLayer() {
+      showVisitorMarkersOnMap = !showVisitorMarkersOnMap;
+      const btn = document.getElementById('visitorRadarToggleBtn');
+      if (btn) {
+        btn.className = showVisitorMarkersOnMap
+          ? 'flex cursor-pointer items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white shadow-lg shadow-amber-900/20 px-3 py-2 rounded-xl text-xs font-bold transition active:scale-95'
+          : 'flex cursor-pointer items-center gap-1.5 bg-white/95 hover:bg-white text-slate-600 border border-slate-300 shadow-lg px-3 py-2 rounded-xl text-xs font-bold transition active:scale-95';
+      }
+      renderVisitorMarkersOnMap();
+      showToast(showVisitorMarkersOnMap ? 'Müşteri arama pinleri haritada açıldı.' : 'Müşteri arama pinleri gizlendi.');
+    }
+
+    function renderVisitorLogsDrawer() {
+      const drawer = document.getElementById('adminVisitorLogsDrawer');
+      const list = document.getElementById('visitorLogsList');
+      if (!drawer || !list) return;
+
+      const isAdminParam = new URLSearchParams(window.location.search).get('yonetici') === '1' || new URLSearchParams(window.location.search).get('admin') === '1';
+      if (!isAdminParam) {
+        drawer.classList.add('hidden');
+        return;
+      }
+
+      drawer.classList.remove('hidden');
+      if (visitorLogs.length === 0) {
+        list.innerHTML = '<div class="text-[10px] text-amber-800/80 py-1">Henüz kaydedilmiş ziyaretçi araması bulunmuyor.</div>';
+        return;
+      }
+
+      list.innerHTML = '';
+      visitorLogs.slice(0, 15).forEach((item) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.onclick = () => {
+          if (mapEngine === 'google' && gMap && item.lat && item.lng) {
+            gMap.panTo({ lat: Number(item.lat), lng: Number(item.lng) });
+            gMap.setZoom(10);
+          } else if (leafletMap && item.lat && item.lng) {
+            leafletMap.setView([Number(item.lat), Number(item.lng)], 10);
+          }
+        };
+        row.className = 'w-full text-left bg-white/90 hover:bg-white border border-amber-200/80 rounded-lg px-2 py-1.5 flex items-center justify-between gap-2 transition';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="font-bold text-navy-900 truncate">${item.visitorCity || 'Bilinmeyen Konum'}</div>
+            <div class="text-[10px] text-slate-500 truncate">${item.routeLabel || ''} (${item.km || 0} km)</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-extrabold text-amber-700">${Number(item.totalPrice || 0).toLocaleString('tr-TR')} ₺</div>
+            <div class="text-[9px] text-slate-400">${item.timestamp || ''}</div>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function renderVisitorMarkersOnMap() {
+      gVisitorMarkers.forEach(m => m.setMap(null));
+      gVisitorMarkers = [];
+      if (leafletMap) {
+        leafletVisitorMarkers.forEach(m => leafletMap.removeLayer(m));
+      }
+      leafletVisitorMarkers = [];
+
+      const isAdminParam = new URLSearchParams(window.location.search).get('yonetici') === '1' || new URLSearchParams(window.location.search).get('admin') === '1';
+      if (!isAdminParam || !showVisitorMarkersOnMap || visitorLogs.length === 0) return;
+
+      visitorLogs.slice(0, 25).forEach((item) => {
+        if (!item.lat || !item.lng) return;
+        const pos = { lat: Number(item.lat), lng: Number(item.lng) };
+        const titleText = `Müşteri Talebi: ${item.visitorCity} | ${item.routeLabel} (${Number(item.totalPrice || 0).toLocaleString('tr-TR')} ₺)`;
+
+        if (mapEngine === 'google' && gMap) {
+          const marker = new google.maps.Marker({
+            position: pos,
+            map: gMap,
+            title: titleText,
+            icon: {
+              path: google.maps.SymbolPath.CIRCLE,
+              scale: 9,
+              fillColor: '#F59E0B',
+              fillOpacity: 0.95,
+              strokeColor: '#FFFFFF',
+              strokeWeight: 2.5
+            }
+          });
+          marker.addListener('click', () => showToast(titleText));
+          gVisitorMarkers.push(marker);
+        } else if (leafletMap) {
+          const icon = L.divIcon({
+            className: '',
+            html: '<div style="width:20px;height:20px;border-radius:9999px;background:#F59E0B;border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800;">M</div>',
+            iconSize: [20, 20],
+            iconAnchor: [10, 10]
+          });
+          const marker = L.marker([pos.lat, pos.lng], { icon, title: titleText }).addTo(leafletMap);
+          marker.bindPopup(`<strong>Müşteri Araması</strong><br>${item.visitorCity}<br>${item.routeLabel}<br><strong>${Number(item.totalPrice || 0).toLocaleString('tr-TR')} ₺ + KDV</strong>`);
+          leafletVisitorMarkers.push(marker);
+        }
+      });
+    }
+
     async function detectVisitorLocation(manualClick = false) {
       if (manualClick) {
         showToast('Konumunuz algılanıyor...');
       }
 
       const applyDetectedEnd = async (lat, lng, fallbackLabel = '', isExactGps = false) => {
-        if (!manualClick && userManuallyChangedEnd) return;
         const resolvedName = fallbackLabel || (await reverseGeocodeName(lat, lng));
+        visitorDetectedPoint = { name: resolvedName, lat, lng };
 
-        // Konum izni verilmediyse (sadece kaba IP tahmini) ve Emak Yapı'nın hemen yanındaysa Bodrum'u koru;
-        // Konum izni verildiyse (isExactGps = true) Ankara'da olsa bile bulunduğu konumu varış yap!
+        if (!manualClick && userManuallyChangedEnd) return;
+
         if (!manualClick && !isExactGps) {
           const distFromStart = estimateRoadDistanceKm(startPoint.lat, startPoint.lng, lat, lng);
           if (distFromStart < 20) return;
@@ -788,7 +1015,6 @@
         }
       };
 
-      // 1. Tarayıcı GPS/Wi-Fi konum izni verildiyse (Ankara dahil) doğrudan bulunduğu konumu uygula
       if ('geolocation' in navigator) {
         navigator.geolocation.getCurrentPosition(
           async (pos) => {
@@ -906,9 +1132,15 @@
       const params = new URLSearchParams(window.location.search);
       const isAdminParam = params.get('yonetici') === '1' || params.get('admin') === '1';
       const wrap = document.getElementById('adminTriggerWrap');
+      const radarBtn = document.getElementById('visitorRadarToggleBtn');
       if (wrap && isAdminParam) {
         wrap.classList.remove('hidden');
         wrap.classList.add('flex');
+        if (radarBtn) {
+          radarBtn.classList.remove('hidden');
+          radarBtn.classList.add('flex');
+        }
+        loadVisitorSearchLogs(false);
       }
     }
 
@@ -1109,6 +1341,7 @@
         });
 
         calculateRoute();
+        renderVisitorMarkersOnMap();
       } catch (err) {
         console.error('Google Map init error:', err);
       }
@@ -2312,6 +2545,8 @@
       document.getElementById('tollDetailLabel').textContent = tollLabel;
       document.getElementById('priceDisplay').textContent = fmt(grandTotal);
       document.getElementById('tonPriceDisplay').textContent = fmt(perTonPrice);
+
+      recordVisitorRouteSearch(currentDistanceKm, grandTotal);
     }
 
     // =========================================================================
